@@ -1,28 +1,24 @@
 import React, { useState, useEffect, useCallback } from "react";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 function Priceupdate() {
   const [prices, setPrices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const fetchMandiPrices = useCallback(async () => {
-    const apiKey = import.meta.env.VITE_MANDI_API_KEY;
-    if (!apiKey) {
-      setError("Mandi API key is not configured (VITE_MANDI_API_KEY).");
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setError(null);
 
     try {
-      const apiUrl = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${apiKey}&format=json&limit=32`;
-      const response = await fetch(apiUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to load mandi prices (HTTP ${response.status}).`);
-      }
+      const response = await fetch(`${API_BASE_URL}/api/prices?limit=32`);
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          data.error || `Failed to load mandi prices (HTTP ${response.status}).`
+        );
+      }
       setPrices(Array.isArray(data.records) ? data.records : []);
     } catch (err) {
       console.error("Error fetching mandi prices:", err);

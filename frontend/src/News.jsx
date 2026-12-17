@@ -64,30 +64,25 @@ const AGRI_KEYWORDS = [
   "organic produce",
 ];
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 const News = () => {
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const apiKey = import.meta.env.VITE_NEWS_API_KEY;
-
   const fetchNews = useCallback(async () => {
-    if (!apiKey) {
-      setError("News API key is not configured (VITE_NEWS_API_KEY).");
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setError(null);
 
     try {
-      const url = `https://newsdata.io/api/1/news?apikey=${apiKey}&country=in&q=agriculture`;
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch news (HTTP ${response.status}).`);
-      }
+      const response = await fetch(`${API_BASE_URL}/api/news?country=in&q=agriculture`);
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          data.error || `Failed to fetch news (HTTP ${response.status}).`
+        );
+      }
 
       if (Array.isArray(data.results)) {
         const filtered = data.results.filter((item) => {
@@ -100,11 +95,11 @@ const News = () => {
       }
     } catch (err) {
       console.error(err);
-      setError("⚠ Error fetching news. Please try again later.");
+      setError(err.message || "⚠ Error fetching news. Please try again later.");
     } finally {
       setLoading(false);
     }
-  }, [apiKey]);
+  }, []);
 
   useEffect(() => {
     fetchNews();

@@ -4,8 +4,7 @@ import { FiAlertTriangle, FiSearch, FiMapPin } from "react-icons/fi";
 import { motion } from "framer-motion";
 import "./App.css";
 
-const API_KEY = import.meta.env.VITE_WEATHER_API_KEY;
-const BASE_URL = "https://api.weatherapi.com/v1/forecast.json";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function Weather() {
   const [weatherData, setWeatherData] = useState(null);
@@ -15,11 +14,6 @@ function Weather() {
   const [error, setError] = useState(null);
 
   const fetchWeatherData = useCallback(async () => {
-    if (!API_KEY) {
-      setError("Weather API key is not configured (VITE_WEATHER_API_KEY).");
-      setLoading(false);
-      return;
-    }
     if (!location.trim()) {
       setError("Please enter a city or location name.");
       setLoading(false);
@@ -32,10 +26,12 @@ function Weather() {
 
     try {
       const response = await fetch(
-        `${BASE_URL}?key=${API_KEY}&q=${encodeURIComponent(location.trim())}&days=7&aqi=no&alerts=yes`
+        `${API_BASE_URL}/api/weather?location=${encodeURIComponent(location.trim())}&days=7`
       );
-      if (!response.ok) throw new Error("Location not found. Try again!");
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Location not found. Try again!");
+      }
       setWeatherData(data);
     } catch (err) {
       setError(err.message || "Unable to fetch weather details.");
