@@ -1,35 +1,43 @@
 import React, { useState, useRef, useEffect } from "react";
-import { IoCloudUpload, IoSend } from "react-icons/io5";
+import { IoCloudUpload, IoSend, IoVolumeHigh, IoStopCircle } from "react-icons/io5";
 import { FaMicrophone } from "react-icons/fa";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-const LANGUAGES = [
-  { label: "English", speechLang: "en-IN" },
-  { label: "Hindi (हिन्दी)", speechLang: "hi-IN" },
-  { label: "Tamil (தமிழ்)", speechLang: "ta-IN" },
-  { label: "Telugu (తెలుగు)", speechLang: "te-IN" },
-  { label: "Kannada (ಕನ್ನಡ)", speechLang: "kn-IN" },
-  { label: "Marathi (मराठी)", speechLang: "mr-IN" },
-  { label: "Gujarati (ગુજરાતી)", speechLang: "gu-IN" },
-];
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_MESSAGE_CHARS = 2000;
 
 function Query() {
+  const { currentLanguage, languages, t } = useLanguage();
+
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [uploadNotice, setUploadNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [selectedLang, setSelectedLang] = useState(LANGUAGES[0]);
+
+  // Voice input language + reply language can be switched independently at any time
+  const [voiceLang, setVoiceLang] = useState(currentLanguage.speechLang);
+  const [replyLangMode, setReplyLangMode] = useState(currentLanguage.code); // "auto" | "custom" | lang.code
+  const [customReplyLang, setCustomReplyLang] = useState("");
+  const [replyOverride, setReplyOverride] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState(null);
+
   const recognitionRef = useRef(null);
   const objectUrlsRef = useRef([]);
   const messagesEndRef = useRef(null);
+
+  // Sync chat defaults when global header language changes, unless user explicitly set custom/auto override
+  useEffect(() => {
+    setVoiceLang(currentLanguage.speechLang);
+    if (!replyOverride) {
+      setReplyLangMode(currentLanguage.code);
+    }
+  }, [currentLanguage, replyOverride]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -46,8 +54,44 @@ function Query() {
           // ignore cleanup stop errors
         }
       }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
+
+  const resolvedReplyLanguage = (() => {
+    if (replyLangMode === "auto") return "auto";
+    if (replyLangMode === "custom") {
+      return customReplyLang.trim() || "auto";
+    }
+    const matched = languages.find((l) => l.code === replyLangMode);
+    return matched ? matched.label : currentLanguage.label;
+  })();
+
+  const resolvedSpeechCode = (() => {
+    const matched = languages.find((l) => l.code === replyLangMode);
+    return matched ? matched.speechLang : voiceLang;
+  })();
+
+  const handleSpeak = (text, index) => {
+    if (!("speechSynthesis" in window)) {
+      setUploadNotice("Text-to-speech is not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    if (speakingIndex === index) {
+      setSpeakingIndex(null);
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = resolvedSpeechCode || "en-IN";
+    utterance.onend = () => setSpeakingIndex(null);
+    utterance.onerror = () => setSpeakingIndex(null);
+    setSpeakingIndex(index);
+    window.speechSynthesis.speak(utterance);
+  };
 
   const handleVoiceInput = () => {
     const SpeechRecognition =
@@ -65,7 +109,7 @@ function Query() {
 
     setUploadNotice("");
     const recognition = new SpeechRecognition();
-    recognition.lang = selectedLang.speechLang;
+    recognition.lang = voiceLang || "en-IN";
     recognition.interimResults = false;
     recognitionRef.current = recognition;
 
@@ -155,7 +199,7 @@ function Query() {
       if (history.length > 0) {
         formData.append("history", JSON.stringify(history));
       }
-      formData.append("language", selectedLang.label);
+      formData.append("language", resolvedReplyLanguage);
 
       const response = await fetch(`${API_BASE_URL}/api/chat`, {
         method: "POST",
@@ -186,6 +230,10 @@ function Query() {
   const handleClearChat = () => {
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     objectUrlsRef.current = [];
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingIndex(null);
     setMessages([]);
     setImageFile(null);
     setQuery("");
@@ -197,39 +245,18 @@ function Query() {
       id="main-content"
       className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-2 sm:p-6"
     >
-      <div className="w-full max-w-3xl h-[calc(100dvh-6.5rem)] min-h-[460px] max-h-[820px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
+      <div className="w-full max-w-3xl h-[calc(100dvh-6.5rem)] min-h-[480px] max-h-[840px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
         {/* Chat Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-white border-b border-gray-200 px-4 sm:px-5 py-3 shadow-sm flex-shrink-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg sm:text-xl font-semibold text-green-800">
-              KrishiAI Chat
-            </h1>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-medium">
-              Online
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="chat-language" className="sr-only">
-              Select response language
-            </label>
-            <select
-              id="chat-language"
-              value={selectedLang.speechLang}
-              onChange={(e) => {
-                const found = LANGUAGES.find(
-                  (l) => l.speechLang === e.target.value
-                );
-                if (found) setSelectedLang(found);
-              }}
-              className="text-sm border border-gray-300 rounded-lg px-2.5 py-1.5 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
-            >
-              {LANGUAGES.map((lang) => (
-                <option key={lang.speechLang} value={lang.speechLang}>
-                  {lang.label}
-                </option>
-              ))}
-            </select>
+        <div className="flex flex-col gap-2 bg-white border-b border-gray-200 px-3 sm:px-5 py-3 shadow-sm flex-shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg sm:text-xl font-semibold text-green-800">
+                {t("query", "title")}
+              </h1>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-medium">
+                {t("query", "online")}
+              </span>
+            </div>
 
             {messages.length > 0 && (
               <button
@@ -237,8 +264,69 @@ function Query() {
                 onClick={handleClearChat}
                 className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
               >
-                Clear
+                {t("query", "clear")}
               </button>
+            )}
+          </div>
+
+          {/* Language Controls: Independent Voice Input & Reply Language */}
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="chat-reply-language" className="text-gray-600 font-medium">
+                {t("query", "replyIn")}:
+              </label>
+              <select
+                id="chat-reply-language"
+                value={replyLangMode}
+                onChange={(e) => {
+                  setReplyOverride(true);
+                  setReplyLangMode(e.target.value);
+                }}
+                className="border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
+              >
+                <option value="auto">{t("query", "autoMatch")}</option>
+                {languages.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label}
+                  </option>
+                ))}
+                <option value="custom">{t("query", "customOption")}</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="chat-voice-language" className="text-gray-600 font-medium">
+                {t("query", "askIn")}:
+              </label>
+              <select
+                id="chat-voice-language"
+                value={voiceLang}
+                onChange={(e) => setVoiceLang(e.target.value)}
+                className="border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
+              >
+                {languages.map((lang) => (
+                  <option key={lang.speechLang} value={lang.speechLang}>
+                    {lang.nativeName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {replyLangMode === "custom" && (
+              <div className="w-full sm:w-auto flex-1 min-w-[180px]">
+                <label htmlFor="chat-custom-language" className="sr-only">
+                  {t("query", "customPlaceholder")}
+                </label>
+                <input
+                  id="chat-custom-language"
+                  type="text"
+                  value={customReplyLang}
+                  maxLength={50}
+                  onChange={(e) => setCustomReplyLang(e.target.value)}
+                  placeholder={t("query", "customPlaceholder")}
+                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1 text-xs sm:text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-600"
+                />
+              </div>
             )}
           </div>
         </div>
@@ -250,8 +338,7 @@ function Query() {
         >
           {messages.length === 0 && (
             <div className="self-start bg-white shadow-sm px-4 py-3 rounded-2xl border border-gray-200 max-w-[85%] text-gray-800">
-              👋 Hello! I'm your AI farming assistant. Ask about crops, weather,
-              or upload crop images for instant help.
+              {t("query", "greeting")}
             </div>
           )}
 
@@ -271,16 +358,39 @@ function Query() {
                   className="max-w-[200px] rounded-lg shadow-sm"
                 />
               ) : (
-                <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
-                  {msg.mode === "voice" ? `🎤 ${msg.content}` : msg.content}
-                </p>
+                <>
+                  <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
+                    {msg.mode === "voice" ? `🎤 ${msg.content}` : msg.content}
+                  </p>
+                  {msg.type === "bot" && (
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(msg.content, index)}
+                        className="inline-flex items-center gap-1 text-xs text-green-800 hover:text-green-950 font-medium px-2 py-0.5 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+                      >
+                        {speakingIndex === index ? (
+                          <>
+                            <IoStopCircle aria-hidden="true" />
+                            <span>{t("query", "stopListen")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <IoVolumeHigh aria-hidden="true" />
+                            <span>{t("query", "listen")}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           ))}
 
           {loading && (
             <div role="status" className="self-start text-gray-600 text-sm">
-              KrishiAI is thinking...
+              {t("query", "thinking")}
             </div>
           )}
           <div ref={messagesEndRef} />
@@ -298,10 +408,8 @@ function Query() {
 
         {/* Pesticide & Dosage Safety Disclaimer */}
         <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 text-xs text-amber-900 flex-shrink-0">
-          ⚠️ <strong>Safety Disclaimer:</strong> AI advice is for general
-          guidance only. Always verify pesticide, chemical, and fertilizer
-          dosages with a local Krishi Vigyan Kendra (KVK) or certified
-          agronomist and follow the product label before application.
+          ⚠️ <strong>{t("query", "disclaimerTitle")}</strong>{" "}
+          {t("query", "disclaimerBody")}
         </div>
 
         {/* Input Bar */}
@@ -314,12 +422,12 @@ function Query() {
         >
           <div className="flex-1 flex items-center bg-gray-100 border border-gray-300 rounded-full px-3 sm:px-4 py-2 min-w-0">
             <label htmlFor="chat-query-input" className="sr-only">
-              Ask a farming question
+              {t("query", "inputPlaceholder")}
             </label>
             <input
               id="chat-query-input"
               type="text"
-              placeholder="Ask about crops, weather, pests..."
+              placeholder={t("query", "inputPlaceholder")}
               value={query}
               maxLength={MAX_MESSAGE_CHARS}
               onChange={(e) => setQuery(e.target.value)}

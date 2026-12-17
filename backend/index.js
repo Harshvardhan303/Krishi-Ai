@@ -475,7 +475,7 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
 
     const language =
       typeof req.body.language === "string"
-        ? req.body.language.trim().slice(0, 50)
+        ? req.body.language.replace(/[\r\n]+/g, " ").trim().slice(0, 80)
         : "";
     if (!message && !req.file) {
       return res.status(400).json({ error: "Please provide a message or an image." });
@@ -543,9 +543,12 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
       });
     }
 
-    const systemInstruction = language
-      ? `${SYSTEM_INSTRUCTION}\n\nPreferred response language: ${language}. Reply in ${language} unless the farmer explicitly writes in another language.`
-      : SYSTEM_INSTRUCTION;
+    const languageDirective =
+      !language || language.toLowerCase() === "auto"
+        ? "Language Rule: Automatically detect the language of the farmer's latest message (including Romanized Indian languages like Hinglish, Tanglish, or any regional/global language). Reply clearly in that same detected language."
+        : `Language Rule: You MUST write your entire response strictly in ${language}, regardless of what language the farmer wrote or spoke their question in or what language earlier conversation turns used. Use simple, natural ${language} suitable for farmers.`;
+
+    const systemInstruction = `${SYSTEM_INSTRUCTION}\n\n${languageDirective}`;
 
     const reply = await generateChatReply(
       ai,
