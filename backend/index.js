@@ -181,8 +181,33 @@ app.post("/api/chat", upload.single("image"), async (req, res) => {
     }
 
     const message = (req.body.message || "").trim();
+    const language = (req.body.language || "").trim();
     if (!message && !req.file) {
       return res.status(400).json({ error: "Please provide a message or an image." });
+    }
+
+    let historyTurns = [];
+    if (req.body.history) {
+      try {
+        const parsed = JSON.parse(req.body.history);
+        if (Array.isArray(parsed)) {
+          historyTurns = parsed
+            .filter(
+              (turn) =>
+                turn &&
+                (turn.role === "user" || turn.role === "model") &&
+                typeof turn.text === "string" &&
+                turn.text.trim()
+            )
+            .slice(-12)
+            .map((turn) => ({
+              role: turn.role,
+              parts: [{ text: turn.text.trim() }],
+            }));
+        }
+      } catch {
+        // Ignore malformed history and continue with current turn
+      }
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -203,11 +228,15 @@ app.post("/api/chat", upload.single("image"), async (req, res) => {
       });
     }
 
+    const systemInstruction = language
+      ? `${SYSTEM_INSTRUCTION}\n\nPreferred response language: ${language}. Reply in ${language} unless the farmer explicitly writes in another language.`
+      : SYSTEM_INSTRUCTION;
+
     const result = await ai.models.generateContent({
       model: "gemini-2.5-flash",
-      contents: [{ role: "user", parts }],
+      contents: [...historyTurns, { role: "user", parts }],
       config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
+        systemInstruction,
       },
     });
 
