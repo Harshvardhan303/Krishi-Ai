@@ -4,7 +4,7 @@ import { IoHomeSharp, IoNewspaperOutline } from "react-icons/io5";
 import { TiMessages } from "react-icons/ti";
 import { FaRegBell } from "react-icons/fa";
 import { FaHeadphones } from "react-icons/fa6";
-import logo2 from "/logo2.jpg";
+import { GiWheat } from "react-icons/gi";
 
 const NAV_LINKS = [
   {
@@ -36,6 +36,7 @@ const NAV_LINKS = [
 
 function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoMissing, setLogoMissing] = useState(false);
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-2 text-[1.05rem] font-sans font-medium text-white px-3 py-1.5 rounded-xl transition-colors ${
@@ -45,12 +46,20 @@ function Layout() {
   return (
     <div className="relative flex min-h-screen w-full flex-col">
       <header className="sticky top-0 z-50 flex items-center justify-between border-b border-[#42cf17]/20 bg-[#f6f8f6]/95 px-4 md:px-10 py-4 backdrop-blur-sm">
-        <Link to="/" className="flex items-center">
-          <img
-            src={logo2}
-            alt="KrishiAI logo"
-            className="w-[6rem] h-auto text-zinc-900"
-          />
+        <Link to="/" className="flex items-center gap-2">
+          {!logoMissing ? (
+            <img
+              src="/logo2.jpg"
+              alt="KrishiAI logo"
+              onError={() => setLogoMissing(true)}
+              className="w-[6rem] h-auto text-zinc-900"
+            />
+          ) : (
+            <span className="flex items-center gap-2 text-2xl font-extrabold text-green-700">
+              <GiWheat className="text-3xl text-[#42cf17]" />
+              KrishiAI
+            </span>
+          )}
         </Link>
 
         {/* Desktop Nav */}

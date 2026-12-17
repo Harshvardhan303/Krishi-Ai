@@ -6,8 +6,6 @@ import { IoNotifications } from "react-icons/io5";
 import { FaNewspaper, FaFile } from "react-icons/fa";
 import TypingText from "./components/typingtext";
 import "./App.css";
-import grss2 from "/grass2.jpg";
-import video from "/video2.mp4";
 
 function App() {
   return (
@@ -15,7 +13,10 @@ function App() {
       {/* Hero Section */}
       <div
         className="relative mb-12 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-cover bg-center text-center text-white min-h-[400px]"
-        style={{ backgroundImage: `url(${grss2})` }}
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(20, 83, 45, 0.72), rgba(20, 83, 45, 0.72)), url('/grass2.jpg')",
+        }}
       >
         <div className="z-10 flex flex-col items-center gap-4 px-2 md:px-0">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight">
@@ -125,7 +126,7 @@ function App() {
               playsInline
               poster="/thumbnail.jpg"
             >
-              <source src={video} type="video/mp4" />
+              <source src="/video2.mp4" type="video/mp4" />
               Your browser does not support the video tag.
             </video>
           </div>
