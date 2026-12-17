@@ -1,4 +1,5 @@
 require("dotenv").config();
+const dns = require("node:dns");
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -105,15 +106,75 @@ Response Style:
 - Format as lists or short paragraphs.
 - If the farmer sends an image, identify possible crop issues (disease, pest, or nutrient deficiency) and suggest treatments.`;
 
-// Connect to MongoDB
-if (!MONGO_URI) {
-  console.warn("MONGO_URI is not set. Database endpoints will fail until configured.");
-} else {
-  mongoose
-    .connect(MONGO_URI)
-    .then(() => console.log("Connected to MongoDB"))
-    .catch((err) => console.error("MongoDB connection error:", err));
+const GEMINI_MODEL_CANDIDATES = [
+  ...new Set(
+    [
+      process.env.GEMINI_MODEL,
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
+      "gemini-flash-latest",
+    ].filter(Boolean)
+  ),
+];
+
+async function generateChatReply(ai, contents, systemInstruction) {
+  let lastErr;
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    try {
+      const result = await ai.models.generateContent({
+        model,
+        contents,
+        config: { systemInstruction },
+      });
+      return result.text;
+    } catch (err) {
+      lastErr = err;
+      const status = err && err.status;
+      if (status !== 404 && status !== 503) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
 }
+
+function ensurePublicDnsForSrv(uri) {
+  if (!uri.startsWith("mongodb+srv://")) return;
+  const servers = dns.getServers();
+  const onlyLoopback =
+    servers.length === 0 ||
+    servers.every((s) => s === "127.0.0.1" || s === "::1");
+  if (onlyLoopback) {
+    dns.setServers(["8.8.8.8", "1.1.1.1"]);
+  }
+}
+
+async function connectMongo() {
+  if (!MONGO_URI) {
+    console.warn("MONGO_URI is not set. Database endpoints will fail until configured.");
+    return;
+  }
+  ensurePublicDnsForSrv(MONGO_URI);
+  try {
+    await mongoose.connect(MONGO_URI);
+    console.log("Connected to MongoDB");
+  } catch (err) {
+    if (err && err.code === "ECONNREFUSED" && err.syscall === "querySrv") {
+      dns.setServers(["8.8.8.8", "1.1.1.1"]);
+      try {
+        await mongoose.connect(MONGO_URI);
+        console.log("Connected to MongoDB");
+        return;
+      } catch (retryErr) {
+        console.error("MongoDB connection error:", retryErr && retryErr.message ? retryErr.message : "unknown");
+        return;
+      }
+    }
+    console.error("MongoDB connection error:", err && err.message ? err.message : "unknown");
+  }
+}
+
+connectMongo();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SAFE_TEXT_PARAM_REGEX = /^[\p{L}\p{N}\s,.'()-]{1,100}$/u;
@@ -164,8 +225,16 @@ function validateContactInput({ name, email, message, phone }) {
   };
 }
 
+function getConfiguredKey(name) {
+  const value = (process.env[name] || "").trim();
+  if (!value || value.startsWith("your_")) {
+    return "";
+  }
+  return value;
+}
+
 function requireAdmin(req, res, next) {
-  const adminKey = process.env.ADMIN_API_KEY;
+  const adminKey = getConfiguredKey("ADMIN_API_KEY");
   if (!adminKey) {
     return res.status(503).json({ error: "Admin access is not configured." });
   }
@@ -199,7 +268,7 @@ app.get("/api/health", (req, res) => {
 // Proxy: WeatherAPI
 app.get("/api/weather", async (req, res) => {
   try {
-    const apiKey = process.env.WEATHER_API_KEY;
+    const apiKey = getConfiguredKey("WEATHER_API_KEY");
     if (!apiKey) {
       return res.status(503).json({ error: "Weather service is not configured on the server." });
     }
@@ -243,7 +312,7 @@ app.get("/api/weather", async (req, res) => {
 // Proxy: Mandi prices (data.gov.in)
 app.get("/api/prices", async (req, res) => {
   try {
-    const apiKey = process.env.MANDI_API_KEY;
+    const apiKey = getConfiguredKey("MANDI_API_KEY");
     if (!apiKey) {
       return res.status(503).json({ error: "Mandi prices service is not configured on the server." });
     }
@@ -302,7 +371,7 @@ app.get("/api/prices", async (req, res) => {
 // Proxy: Agriculture News (newsdata.io)
 app.get("/api/news", async (req, res) => {
   try {
-    const apiKey = process.env.NEWS_API_KEY;
+    const apiKey = getConfiguredKey("NEWS_API_KEY");
     if (!apiKey) {
       return res.status(503).json({ error: "News service is not configured on the server." });
     }
@@ -451,7 +520,7 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
       historyTurns = bounded;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = getConfiguredKey("GEMINI_API_KEY");
     if (!apiKey) {
       return res.status(503).json({ error: "Gemini service is not configured on the server." });
     }
@@ -478,15 +547,13 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
       ? `${SYSTEM_INSTRUCTION}\n\nPreferred response language: ${language}. Reply in ${language} unless the farmer explicitly writes in another language.`
       : SYSTEM_INSTRUCTION;
 
-    const result = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [...historyTurns, { role: "user", parts }],
-      config: {
-        systemInstruction,
-      },
-    });
+    const reply = await generateChatReply(
+      ai,
+      [...historyTurns, { role: "user", parts }],
+      systemInstruction
+    );
 
-    res.status(200).json({ reply: result.text });
+    res.status(200).json({ reply });
   } catch (err) {
     console.error("Gemini error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Error processing your query. Please try again." });
