@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function Priceupdate() {
   const [prices, setPrices] = useState([]);
+  const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -13,7 +14,7 @@ function Priceupdate() {
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/prices?limit=32`);
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(
           data.error || `Failed to load mandi prices (HTTP ${response.status}).`
@@ -21,7 +22,6 @@ function Priceupdate() {
       }
       setPrices(Array.isArray(data.records) ? data.records : []);
     } catch (err) {
-      console.error("Error fetching mandi prices:", err);
       setError(err.message || "Error fetching mandi prices. Please try again.");
     } finally {
       setLoading(false);
@@ -32,74 +32,167 @@ function Priceupdate() {
     fetchMandiPrices();
   }, [fetchMandiPrices]);
 
+  const filteredPrices = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return prices;
+    return prices.filter((item) =>
+      [item.state, item.district, item.market, item.commodity, item.variety]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q))
+    );
+  }, [prices, filter]);
+
   return (
-    <main className="flex-1 p-6 bg-gray-50">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">Mandi Prices</h1>
-          {!loading && (
-            <button
-              type="button"
-              onClick={fetchMandiPrices}
-              className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-            >
-              Refresh
-            </button>
-          )}
+    <main id="main-content" className="flex-1 p-4 sm:p-6 bg-gray-50">
+      <div className="max-w-7xl mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+            Mandi Prices
+          </h1>
+          <div className="flex items-center gap-2">
+            {prices.length > 0 && (
+              <>
+                <label htmlFor="mandi-filter" className="sr-only">
+                  Filter by crop, market, district, or state
+                </label>
+                <input
+                  id="mandi-filter"
+                  type="search"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  placeholder="Filter crop, market, state..."
+                  className="w-full sm:w-64 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                />
+              </>
+            )}
+            {!loading && (
+              <button
+                type="button"
+                onClick={fetchMandiPrices}
+                className="px-4 py-2 text-sm bg-green-700 text-white font-medium rounded-lg hover:bg-green-800 transition flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+              >
+                Refresh
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
-          <div className="bg-white border border-gray-200 rounded-lg p-8 text-center text-gray-600 animate-pulse">
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-white border border-gray-200 rounded-xl p-8 text-center text-gray-700 animate-pulse"
+          >
             Loading Mandi Prices...
           </div>
         ) : error ? (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center space-y-3">
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3"
+          >
             <p className="text-red-700 font-medium">{error}</p>
             <button
               type="button"
               onClick={fetchMandiPrices}
-              className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
+              className="px-4 py-2 text-sm bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
             >
               Retry
             </button>
           </div>
-        ) : prices.length === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-lg p-8 text-center text-gray-600">
-            No mandi price records available right now. Please check back later.
+        ) : filteredPrices.length === 0 ? (
+          <div
+            role="status"
+            className="bg-white border border-gray-200 rounded-xl p-8 text-center text-gray-600"
+          >
+            {prices.length === 0
+              ? "No mandi price records available right now. Please check back later."
+              : "No matching mandi price records found for your filter."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow">
-              <thead className="bg-green-100">
-                <tr>
-                  <th className="py-2 px-3 border-b">State</th>
-                  <th className="py-2 px-3 border-b">District</th>
-                  <th className="py-2 px-3 border-b">Market</th>
-                  <th className="py-2 px-3 border-b">Commodity</th>
-                  <th className="py-2 px-3 border-b">Variety</th>
-                  <th className="py-2 px-3 border-b">Grade</th>
-                  <th className="py-2 px-3 border-b">Min Price (₹)</th>
-                  <th className="py-2 px-3 border-b">Max Price (₹)</th>
-                  <th className="py-2 px-3 border-b">Modal Price (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {prices.map((item, index) => (
-                  <tr key={index} className="text-center hover:bg-green-50">
-                    <td className="py-2 px-3 border-b">{item.state}</td>
-                    <td className="py-2 px-3 border-b">{item.district}</td>
-                    <td className="py-2 px-3 border-b">{item.market}</td>
-                    <td className="py-2 px-3 border-b">{item.commodity}</td>
-                    <td className="py-2 px-3 border-b">{item.variety}</td>
-                    <td className="py-2 px-3 border-b">{item.grade}</td>
-                    <td className="py-2 px-3 border-b">{item.min_price}</td>
-                    <td className="py-2 px-3 border-b">{item.max_price}</td>
-                    <td className="py-2 px-3 border-b">{item.modal_price}</td>
+          <>
+            {/* Mobile Card Layout */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:hidden">
+              {filteredPrices.map((item, index) => (
+                <article
+                  key={`${item.market || "m"}-${item.commodity || "c"}-${index}`}
+                  className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-base font-semibold text-gray-900">
+                      {item.commodity || "—"}
+                    </h2>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-800">
+                      ₹{item.modal_price ?? "—"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-600">
+                    {item.market || "—"}, {item.district || "—"},{" "}
+                    {item.state || "—"}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Variety: {item.variety || "—"} · Grade: {item.grade || "—"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center text-xs">
+                    <div>
+                      <span className="block text-gray-500">Min</span>
+                      <span className="font-semibold text-gray-900">
+                        ₹{item.min_price ?? "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-gray-500">Max</span>
+                      <span className="font-semibold text-gray-900">
+                        ₹{item.max_price ?? "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-gray-500">Modal</span>
+                      <span className="font-semibold text-green-700">
+                        ₹{item.modal_price ?? "—"}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Table Layout */}
+            <div className="hidden md:block overflow-x-auto bg-white border border-gray-200 rounded-xl shadow-sm">
+              <table className="min-w-full text-sm">
+                <thead className="bg-green-100 text-gray-900">
+                  <tr>
+                    <th scope="col" className="py-3 px-3 border-b text-left">State</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">District</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">Market</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">Commodity</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">Variety</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">Grade</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">Min Price (₹)</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">Max Price (₹)</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">Modal Price (₹)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredPrices.map((item, index) => (
+                    <tr
+                      key={`${item.market || "m"}-${item.commodity || "c"}-${index}`}
+                      className="hover:bg-green-50/60"
+                    >
+                      <td className="py-2.5 px-3 border-b text-gray-800">{item.state || "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-gray-800">{item.district || "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-gray-800">{item.market || "—"}</td>
+                      <td className="py-2.5 px-3 border-b font-medium text-gray-900">{item.commodity || "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-gray-700">{item.variety || "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-gray-700">{item.grade || "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-right text-gray-800">{item.min_price ?? "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-right text-gray-800">{item.max_price ?? "—"}</td>
+                      <td className="py-2.5 px-3 border-b text-right font-semibold text-green-800">{item.modal_price ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </main>

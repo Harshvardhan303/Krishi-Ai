@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import "./App.css";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 const AGRI_KEYWORDS = [
   "agriculture",
   "farming",
@@ -64,7 +66,15 @@ const AGRI_KEYWORDS = [
   "organic produce",
 ];
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+function isSafeHttpUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 const News = () => {
   const [news, setNews] = useState([]);
@@ -76,8 +86,10 @@ const News = () => {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/news?country=in&q=agriculture`);
-      const data = await response.json();
+      const response = await fetch(
+        `${API_BASE_URL}/api/news?country=in&q=agriculture`
+      );
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(
           data.error || `Failed to fetch news (HTTP ${response.status}).`
@@ -94,8 +106,9 @@ const News = () => {
         setNews([]);
       }
     } catch (err) {
-      console.error(err);
-      setError(err.message || "⚠ Error fetching news. Please try again later.");
+      setError(
+        err.message || "⚠ Error fetching news. Please try again later."
+      );
     } finally {
       setLoading(false);
     }
@@ -106,70 +119,91 @@ const News = () => {
   }, [fetchNews]);
 
   return (
-    <main className="flex-1 bg-green-50 p-6">
-      <h1 className="text-3xl text-green-800 text-center font-bold mb-6">
-        🌾 Agriculture & Kisan News (India)
-      </h1>
+    <main id="main-content" className="flex-1 bg-green-50 p-4 sm:p-6">
+      <div className="max-w-7xl mx-auto">
+        <h1 className="text-2xl sm:text-3xl text-green-900 text-center font-bold mb-6">
+          🌾 Agriculture & Kisan News (India)
+        </h1>
 
-      {loading && (
-        <div className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-green-700 animate-pulse">
-          Loading latest agriculture news...
-        </div>
-      )}
-
-      {!loading && error && (
-        <div className="max-w-xl mx-auto bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3">
-          <p className="text-red-700 font-medium">{error}</p>
-          <button
-            type="button"
-            onClick={fetchNews}
-            className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
+        {loading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-green-800 animate-pulse"
           >
-            Retry
-          </button>
-        </div>
-      )}
+            Loading latest agriculture news...
+          </div>
+        )}
 
-      {!loading && !error && news.length === 0 && (
-        <div className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-gray-600">
-          🌾 No agriculture news articles found right now. Please check back later.
-        </div>
-      )}
-
-      {!loading && !error && news.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {news.map((item, index) => (
-            <div
-              key={item.article_id || index}
-              className="bg-white border border-green-200 rounded-lg shadow hover:shadow-md transition p-4 flex flex-col"
+        {!loading && error && (
+          <div
+            role="alert"
+            className="max-w-xl mx-auto bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3"
+          >
+            <p className="text-red-700 font-medium">{error}</p>
+            <button
+              type="button"
+              onClick={fetchNews}
+              className="px-4 py-2 text-sm bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
             >
-              {item.image_url && (
-                <img
-                  src={item.image_url}
-                  alt={item.title || "News"}
-                  className="w-full h-40 object-cover rounded-lg mb-3"
-                />
-              )}
-              <h3 className="text-green-800 font-semibold text-lg mb-2">
-                {item.title || "No title available"}
-              </h3>
-              <p className="text-gray-700 text-sm flex-1">
-                {item.description
-                  ? item.description.slice(0, 120) + "..."
-                  : "No description available."}
-              </p>
-              <a
-                href={item.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-block text-white bg-green-700 hover:bg-green-800 px-3 py-1.5 rounded transition text-sm text-center"
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && news.length === 0 && (
+          <div
+            role="status"
+            className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-gray-700"
+          >
+            🌾 No agriculture news articles found right now. Please check back
+            later.
+          </div>
+        )}
+
+        {!loading && !error && news.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {news.map((item, index) => (
+              <article
+                key={item.article_id || `${item.title || "news"}-${index}`}
+                className="bg-white border border-green-200 rounded-xl shadow-sm hover:shadow-md transition p-4 flex flex-col"
               >
-                Read More
-              </a>
-            </div>
-          ))}
-        </div>
-      )}
+                {isSafeHttpUrl(item.image_url) && (
+                  <img
+                    src={item.image_url}
+                    alt={item.title || "Agriculture news"}
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className="w-full h-40 object-cover rounded-lg mb-3"
+                  />
+                )}
+                <h2 className="text-green-900 font-semibold text-lg mb-2">
+                  {item.title || "No title available"}
+                </h2>
+                <p className="text-gray-700 text-sm flex-1">
+                  {item.description
+                    ? item.description.length > 140
+                      ? `${item.description.slice(0, 140)}...`
+                      : item.description
+                    : "No description available."}
+                </p>
+                {isSafeHttpUrl(item.link) && (
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-block text-white bg-green-700 hover:bg-green-800 px-3 py-2 rounded-lg transition text-sm font-medium text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+                  >
+                    Read More
+                  </a>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
     </main>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { IoCloudUpload, IoSend } from "react-icons/io5";
 import { FaMicrophone } from "react-icons/fa";
 import "./App.css";
@@ -15,20 +15,45 @@ const LANGUAGES = [
   { label: "Gujarati (ગુજરાતી)", speechLang: "gu-IN" },
 ];
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_MESSAGE_CHARS = 2000;
+
 function Query() {
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
   const [imageFile, setImageFile] = useState(null);
+  const [uploadNotice, setUploadNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [selectedLang, setSelectedLang] = useState(LANGUAGES[0]);
   const recognitionRef = useRef(null);
+  const objectUrlsRef = useRef([]);
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  useEffect(() => {
+    return () => {
+      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      objectUrlsRef.current = [];
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore cleanup stop errors
+        }
+      }
+    };
+  }, []);
 
   const handleVoiceInput = () => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice recognition is not supported in this browser.");
+      setUploadNotice("Voice recognition is not supported in this browser.");
       return;
     }
 
@@ -38,6 +63,7 @@ function Query() {
       return;
     }
 
+    setUploadNotice("");
     const recognition = new SpeechRecognition();
     recognition.lang = selectedLang.speechLang;
     recognition.interimResults = false;
@@ -47,15 +73,17 @@ function Query() {
     setRecording(true);
 
     recognition.onresult = (event) => {
-      const text = event.results[0][0].transcript;
+      const text = event.results?.[0]?.[0]?.transcript || "";
       setQuery("");
       setRecording(false);
-      handleSubmit(text, "voice");
+      if (text.trim()) {
+        handleSubmit(text, "voice");
+      }
     };
 
-    recognition.onerror = (err) => {
-      console.error(err);
+    recognition.onerror = () => {
       setRecording(false);
+      setUploadNotice("Could not capture voice input. Please try again.");
     };
 
     recognition.onend = () => {
@@ -64,35 +92,41 @@ function Query() {
   };
 
   const handleImageUpload = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
-      alert("Only JPEG, PNG, and WebP images are allowed.");
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setUploadNotice("Only JPEG, PNG, and WebP images are allowed.");
       e.target.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Image must be 5 MB or smaller.");
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadNotice("Image must be 5 MB or smaller.");
       e.target.value = "";
       return;
     }
+    setUploadNotice("");
     const previewUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.push(previewUrl);
     setImageFile(file);
     setMessages((prev) => [
       ...prev,
       { type: "user", content: previewUrl, mode: "image", fileName: file.name },
     ]);
+    e.target.value = "";
   };
 
   const handleSubmit = async (manualQuery, mode = "text") => {
     const currentQuery = (manualQuery ?? query).trim();
     if (!currentQuery && !imageFile) {
-      alert("Please type a question or upload an image.");
+      setUploadNotice("Please type a question or upload an image.");
       return;
     }
+    if (currentQuery.length > MAX_MESSAGE_CHARS) {
+      setUploadNotice(`Message must be ${MAX_MESSAGE_CHARS} characters or fewer.`);
+      return;
+    }
+    setUploadNotice("");
 
-    // Build multi-turn history from prior text/voice/bot turns
     const history = messages
       .filter((msg) => msg.mode !== "image" && typeof msg.content === "string")
       .map((msg) => ({
@@ -128,7 +162,7 @@ function Query() {
         body: formData,
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(data.error || "Error processing your query.");
       }
@@ -136,7 +170,6 @@ function Query() {
       setMessages((prev) => [...prev, { type: "bot", content: data.reply }]);
       setImageFile(null);
     } catch (error) {
-      console.error("AI error:", error);
       setMessages((prev) => [
         ...prev,
         {
@@ -151,28 +184,34 @@ function Query() {
   };
 
   const handleClearChat = () => {
+    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    objectUrlsRef.current = [];
     setMessages([]);
     setImageFile(null);
     setQuery("");
+    setUploadNotice("");
   };
 
   return (
-    <main className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-4 sm:p-6">
-      <div className="w-full max-w-3xl h-[85vh] bg-[#f9f8f3] shadow-xl rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
+    <main
+      id="main-content"
+      className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-2 sm:p-6"
+    >
+      <div className="w-full max-w-3xl h-[calc(100dvh-6.5rem)] min-h-[460px] max-h-[820px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
         {/* Chat Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 bg-white border-b border-gray-200 px-4 sm:px-5 py-3 shadow-sm flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg sm:text-xl font-semibold text-green-700">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg sm:text-xl font-semibold text-green-800">
               KrishiAI Chat
-            </h2>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">
+            </h1>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-medium">
               Online
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <label htmlFor="chat-language" className="sr-only">
-              Select language
+              Select response language
             </label>
             <select
               id="chat-language"
@@ -183,7 +222,7 @@ function Query() {
                 );
                 if (found) setSelectedLang(found);
               }}
-              className="text-sm border border-gray-300 rounded-lg px-2.5 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="text-sm border border-gray-300 rounded-lg px-2.5 py-1.5 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
             >
               {LANGUAGES.map((lang) => (
                 <option key={lang.speechLang} value={lang.speechLang}>
@@ -196,7 +235,7 @@ function Query() {
               <button
                 type="button"
                 onClick={handleClearChat}
-                className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition-colors"
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
               >
                 Clear
               </button>
@@ -205,9 +244,12 @@ function Query() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto flex flex-col gap-4 px-4 sm:px-6 py-4">
+        <div
+          aria-live="polite"
+          className="flex-1 overflow-y-auto flex flex-col gap-3 sm:gap-4 px-3 sm:px-6 py-4"
+        >
           {messages.length === 0 && (
-            <div className="self-start bg-white shadow-sm px-4 py-3 rounded-2xl border border-gray-200 max-w-[80%] text-gray-800">
+            <div className="self-start bg-white shadow-sm px-4 py-3 rounded-2xl border border-gray-200 max-w-[85%] text-gray-800">
               👋 Hello! I'm your AI farming assistant. Ask about crops, weather,
               or upload crop images for instant help.
             </div>
@@ -216,7 +258,7 @@ function Query() {
           {messages.map((msg, index) => (
             <div
               key={index}
-              className={`max-w-[80%] sm:max-w-md px-4 py-3 rounded-2xl shadow-sm ${
+              className={`max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl shadow-sm ${
                 msg.type === "user"
                   ? "self-end bg-green-100 text-gray-900"
                   : "self-start bg-white border border-gray-200 text-gray-800"
@@ -229,7 +271,7 @@ function Query() {
                   className="max-w-[200px] rounded-lg shadow-sm"
                 />
               ) : (
-                <p className="leading-relaxed text-[15px] whitespace-pre-line">
+                <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
                   {msg.mode === "voice" ? `🎤 ${msg.content}` : msg.content}
                 </p>
               )}
@@ -237,11 +279,22 @@ function Query() {
           ))}
 
           {loading && (
-            <div className="self-start text-gray-500 text-sm">
+            <div role="status" className="self-start text-gray-600 text-sm">
               KrishiAI is thinking...
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
+
+        {/* Upload / Validation Notice */}
+        {uploadNotice && (
+          <div
+            role="alert"
+            className="bg-red-50 border-t border-red-200 px-4 py-1.5 text-xs text-red-700 flex-shrink-0"
+          >
+            {uploadNotice}
+          </div>
+        )}
 
         {/* Pesticide & Dosage Safety Disclaimer */}
         <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 text-xs text-amber-900 flex-shrink-0">
@@ -257,23 +310,29 @@ function Query() {
             e.preventDefault();
             handleSubmit();
           }}
-          className="flex flex-col sm:flex-row items-center gap-3 p-3 sm:p-4 bg-white border-t border-gray-200 flex-shrink-0"
+          className="flex items-center gap-2 sm:gap-3 p-3 sm:p-4 bg-white border-t border-gray-200 flex-shrink-0"
         >
-          <div className="flex-1 flex items-center bg-gray-100 border border-gray-300 rounded-full px-3 sm:px-4 py-2 w-full">
+          <div className="flex-1 flex items-center bg-gray-100 border border-gray-300 rounded-full px-3 sm:px-4 py-2 min-w-0">
+            <label htmlFor="chat-query-input" className="sr-only">
+              Ask a farming question
+            </label>
             <input
+              id="chat-query-input"
               type="text"
               placeholder="Ask about crops, weather, pests..."
               value={query}
+              maxLength={MAX_MESSAGE_CHARS}
               onChange={(e) => setQuery(e.target.value)}
-              className="flex-1 bg-transparent outline-none text-gray-800 placeholder-gray-500 text-[15px]"
+              className="flex-1 min-w-0 bg-transparent outline-none text-gray-900 placeholder-gray-500 text-[15px]"
             />
 
-            <div className="flex items-center gap-2 ml-2">
+            <div className="flex items-center gap-1.5 ml-2 flex-shrink-0">
               <label
-                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full hover:bg-gray-200 cursor-pointer transition-colors"
-                title="Upload crop image"
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-200 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-green-600"
+                title="Upload crop image (JPEG, PNG, WebP up to 5 MB)"
+                aria-label="Upload crop image"
               >
-                <IoCloudUpload className="text-[20px] text-gray-700" />
+                <IoCloudUpload className="text-[20px] text-gray-700" aria-hidden="true" />
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -285,14 +344,16 @@ function Query() {
               <button
                 type="button"
                 onClick={handleVoiceInput}
-                title="Voice input"
-                className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-700 transition-all ${
+                title={recording ? "Stop voice input" : "Start voice input"}
+                aria-label={recording ? "Stop voice input" : "Start voice input"}
+                aria-pressed={recording}
+                className={`w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
                   recording
-                    ? "animate-pulse bg-green-100 border border-green-400"
+                    ? "animate-pulse bg-green-100 border border-green-500"
                     : ""
                 }`}
               >
-                <FaMicrophone className="text-[18px]" />
+                <FaMicrophone className="text-[18px]" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -300,9 +361,10 @@ function Query() {
           <button
             type="submit"
             disabled={loading}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white transition-colors"
+            aria-label="Send message"
+            className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
           >
-            <IoSend className="text-[20px]" />
+            <IoSend className="text-[18px]" aria-hidden="true" />
           </button>
         </form>
       </div>
