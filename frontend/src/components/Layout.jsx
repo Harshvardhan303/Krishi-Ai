@@ -71,9 +71,9 @@ function Layout() {
           {!logoMissing ? (
             <img
               src="/logo2.jpg"
-              alt="KrishiAI logo"
+              alt="KrishiAI"
               onError={() => setLogoMissing(true)}
-              className="w-[5.5rem] h-auto text-zinc-900"
+              className="h-9 sm:h-11 w-auto rounded-md object-contain"
             />
           ) : (
             <span className="flex items-center gap-2 text-xl sm:text-2xl font-extrabold text-green-800">

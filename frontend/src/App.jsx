@@ -129,18 +129,18 @@ function App() {
           </div>
         </section>
 
-        {/* Video Section (gracefully hidden if local media file isn't added) */}
-        {!videoMissing && (
-          <section className="mt-12 bg-white py-8 sm:py-10 rounded-2xl border border-gray-200 shadow-sm">
-            <div className="max-w-4xl mx-auto text-center px-4 sm:px-6">
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">
-                Watch How KrishiAI Empowers Farmers
-              </h2>
-              <p className="text-gray-600 mb-6 max-w-2xl mx-auto text-sm sm:text-base">
-                Learn how technology helps farmers increase productivity, reduce
-                risks, and make data-driven decisions for a better harvest.
-              </p>
-              <div className="relative rounded-xl overflow-hidden shadow-md border border-gray-200">
+        {/* Showcase Section (plays video2.mp4 if present, otherwise displays thumbnail.jpg) */}
+        <section className="mt-12 bg-white py-8 sm:py-10 rounded-2xl border border-gray-200 shadow-sm">
+          <div className="max-w-4xl mx-auto text-center px-4 sm:px-6">
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">
+              Watch How KrishiAI Empowers Farmers
+            </h2>
+            <p className="text-gray-600 mb-6 max-w-2xl mx-auto text-sm sm:text-base">
+              Learn how technology helps farmers increase productivity, reduce
+              risks, and make data-driven decisions for a better harvest.
+            </p>
+            <div className="relative rounded-xl overflow-hidden shadow-md border border-gray-200">
+              {!videoMissing ? (
                 <video
                   className="w-full h-auto rounded-xl"
                   autoPlay
@@ -157,10 +157,16 @@ function App() {
                   />
                   Your browser does not support the video tag.
                 </video>
-              </div>
+              ) : (
+                <img
+                  src="/thumbnail.jpg"
+                  alt="Indian farmer using KrishiAI smartphone analytics in a green vegetable field"
+                  className="w-full h-auto rounded-xl object-cover"
+                />
+              )}
             </div>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
     </main>
   );
