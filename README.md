@@ -31,7 +31,7 @@ Krishi-Ai/
 ```bash
 cd backend
 cp .env.example .env
-# Edit .env with your MONGO_URI, GEMINI_API_KEY, ADMIN_API_KEY, and CORS_ORIGIN
+# Edit .env with MONGO_URI, GEMINI_API_KEY, WEATHER_API_KEY, MANDI_API_KEY, NEWS_API_KEY, ADMIN_API_KEY, and CORS_ORIGIN
 npm install
 npm run dev
 ```
@@ -41,7 +41,7 @@ The backend runs on `http://localhost:5000` by default.
 ```bash
 cd frontend
 cp .env.example .env
-# Edit .env with VITE_API_URL and your public API keys
+# Edit .env with VITE_API_URL (default: http://localhost:5000)
 npm install
 npm run dev
 ```
@@ -74,6 +74,9 @@ npm run preview
    - `MONGO_URI`: Your MongoDB Atlas connection string
    - `CORS_ORIGIN`: Your Vercel frontend URL (e.g. `https://krishi-ai.vercel.app`)
    - `GEMINI_API_KEY`: Your Google Gemini API key
+   - `WEATHER_API_KEY`: Your WeatherAPI key
+   - `MANDI_API_KEY`: Your data.gov.in API key
+   - `NEWS_API_KEY`: Your newsdata.io API key
    - `ADMIN_API_KEY`: A strong random secret for `GET /api/feedback`
 
 ### 3. Frontend on Vercel
@@ -82,6 +85,3 @@ npm run preview
 3. **Framework Preset**: `Vite` (`npm run build`, output `dist`).
 4. Set Environment Variables in Vercel:
    - `VITE_API_URL`: Your Render backend URL (e.g. `https://krishiai-backend.onrender.com`)
-   - `VITE_WEATHER_API_KEY`: WeatherAPI key
-   - `VITE_MANDI_API_KEY`: data.gov.in API key
-   - `VITE_NEWS_API_KEY`: newsdata.io API key
