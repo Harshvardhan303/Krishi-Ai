@@ -9,14 +9,21 @@ function Priceupdate() {
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [unconfigured, setUnconfigured] = useState(false);
 
   const fetchMandiPrices = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setUnconfigured(false);
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/prices?limit=32`);
       const data = await response.json().catch(() => ({}));
+      if (response.status === 503 && data.configured === false) {
+        setUnconfigured(true);
+        setPrices([]);
+        return;
+      }
       if (!response.ok) {
         throw new Error(
           data.error || `Failed to load mandi prices (HTTP ${response.status}).`
@@ -87,6 +94,51 @@ function Priceupdate() {
           >
             {t("prices", "loading")}
           </div>
+        ) : unconfigured ? (
+          <section
+            aria-labelledby="mandi-fallback-heading"
+            className="bg-white border border-green-200 rounded-2xl p-6 sm:p-8 text-center shadow-sm max-w-2xl mx-auto space-y-4"
+          >
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 text-green-800 text-2xl" aria-hidden="true">
+              🌾
+            </div>
+            <h2
+              id="mandi-fallback-heading"
+              className="text-xl sm:text-2xl font-bold text-gray-900"
+            >
+              {t("prices", "fallbackTitle")}
+            </h2>
+            <p className="text-sm sm:text-base text-gray-600">
+              {t("prices", "fallbackDesc")}
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <a
+                href="https://enam.gov.in/web/dashboard/trade-data"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#2f7a38] text-white text-sm font-semibold rounded-xl hover:bg-green-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+              >
+                {t("prices", "enamBtn")}
+              </a>
+              <a
+                href="https://agmarknet.gov.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-2.5 bg-green-50 text-green-900 border border-green-300 text-sm font-semibold rounded-xl hover:bg-green-100 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+              >
+                {t("prices", "agmarknetBtn")}
+              </a>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={fetchMandiPrices}
+                className="text-xs text-gray-600 hover:text-green-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 rounded"
+              >
+                {t("prices", "checkAgain")}
+              </button>
+            </div>
+          </section>
         ) : error ? (
           <div
             role="alert"

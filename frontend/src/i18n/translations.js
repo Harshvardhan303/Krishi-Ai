@@ -104,6 +104,12 @@ export const TRANSLATIONS = {
       retry: "Retry",
       empty: "No mandi price records available right now. Please check back later.",
       noMatch: "No matching mandi price records found for your filter.",
+      fallbackTitle: "Live Mandi Rates — Official Government Portals",
+      fallbackDesc:
+        "Live automated mandi API prices are not enabled on this server yet. Check today's verified APMC mandi prices directly on India's official portals below:",
+      enamBtn: "Open Official e-NAM Portal",
+      agmarknetBtn: "Open Agmarknet Rates",
+      checkAgain: "Check Again",
     },
     news: {
       title: "🌾 Agriculture & Kisan News (India)",
@@ -235,6 +241,12 @@ export const TRANSLATIONS = {
       retry: "पुनः प्रयास करें",
       empty: "अभी मंडी भाव उपलब्ध नहीं हैं। कृपया बाद में देखें।",
       noMatch: "आपकी खोज से मेल खाने वाले मंडी भाव नहीं मिले।",
+      fallbackTitle: "लाइव मंडी भाव — आधिकारिक सरकारी पोर्टल",
+      fallbackDesc:
+        "इस सर्वर पर ऑटोमेटेड मंडी API अभी सक्रिय नहीं है। आज के प्रमाणित मंडी भाव देखने के लिए नीचे दिए गए आधिकारिक सरकारी पोर्टल का उपयोग करें:",
+      enamBtn: "आधिकारिक e-NAM पोर्टल खोलें",
+      agmarknetBtn: "Agmarknet भाव देखें",
+      checkAgain: "फिर से जांचें",
     },
     news: {
       title: "🌾 कृषि और किसान समाचार (भारत)",
