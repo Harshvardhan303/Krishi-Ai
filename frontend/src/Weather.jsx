@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { WiHumidity, WiStrongWind, WiRaindrop } from "react-icons/wi";
 import { FiAlertTriangle, FiSearch, FiMapPin } from "react-icons/fi";
 import { motion } from "framer-motion";
@@ -14,32 +14,44 @@ function Weather() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchWeatherData = async () => {
-      setLoading(true);
-      setError(null);
-      setWeatherData(null);
+  const fetchWeatherData = useCallback(async () => {
+    if (!API_KEY) {
+      setError("Weather API key is not configured (VITE_WEATHER_API_KEY).");
+      setLoading(false);
+      return;
+    }
+    if (!location.trim()) {
+      setError("Please enter a city or location name.");
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const response = await fetch(
-          `${BASE_URL}?key=${API_KEY}&q=${location}&days=7&aqi=no&alerts=yes`
-        );
-        if (!response.ok) throw new Error("Location not found. Try again!");
-        const data = await response.json();
-        setWeatherData(data);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
+    setLoading(true);
+    setError(null);
+    setWeatherData(null);
 
-    fetchWeatherData();
+    try {
+      const response = await fetch(
+        `${BASE_URL}?key=${API_KEY}&q=${encodeURIComponent(location.trim())}&days=7&aqi=no&alerts=yes`
+      );
+      if (!response.ok) throw new Error("Location not found. Try again!");
+      const data = await response.json();
+      setWeatherData(data);
+    } catch (err) {
+      setError(err.message || "Unable to fetch weather details.");
+    } finally {
+      setLoading(false);
+    }
   }, [location]);
+
+  useEffect(() => {
+    fetchWeatherData();
+  }, [fetchWeatherData]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    setLocation(searchTerm);
+    if (!searchTerm.trim()) return;
+    setLocation(searchTerm.trim());
   };
 
   const getShortDayName = (dateString) => {
@@ -74,17 +86,33 @@ function Weather() {
             </button>
           </motion.form>
 
-          {/* Loading & Error */}
+          {/* Loading, Error & Empty States */}
           {loading && (
-            <motion.p
-              className="text-center text-gray-500 animate-pulse"
+            <motion.div
+              className="bg-white rounded-2xl p-8 text-center text-gray-600 shadow-sm border border-gray-100 animate-pulse"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
             >
               🌦️ Fetching weather details...
-            </motion.p>
+            </motion.div>
           )}
-          {error && <p className="text-center text-red-500">{error}</p>}
+          {!loading && error && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center space-y-3">
+              <p className="text-red-700 font-medium">{error}</p>
+              <button
+                type="button"
+                onClick={fetchWeatherData}
+                className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-xl hover:bg-red-700 transition"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {!loading && !error && !weatherData && (
+            <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center text-gray-600">
+              No weather data available for this location.
+            </div>
+          )}
 
           {weatherData && (
             <motion.div
