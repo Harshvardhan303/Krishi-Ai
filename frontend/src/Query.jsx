@@ -66,6 +66,17 @@ function Query() {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      alert("Only JPEG, PNG, and WebP images are allowed.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Image must be 5 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
     const previewUrl = URL.createObjectURL(file);
     setImageFile(file);
     setMessages((prev) => [
@@ -265,7 +276,7 @@ function Query() {
                 <IoCloudUpload className="text-[20px] text-gray-700" />
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={handleImageUpload}
                 />
