@@ -147,7 +147,10 @@ function App() {
                   loop
                   muted
                   playsInline
+                  controls
+                  preload="metadata"
                   poster="/thumbnail.jpg"
+                  aria-label="KrishiAI farmer showcase video"
                   onError={() => setVideoMissing(true)}
                 >
                   <source
