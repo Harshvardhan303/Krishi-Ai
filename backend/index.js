@@ -2,12 +2,16 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
 const multer = require("multer");
 const { GoogleGenAI } = require("@google/genai");
 const Feedback = require("./models/Feedback");
 const Support = require("./models/Support");
 
 const app = express();
+app.set("trust proxy", 1);
+
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
@@ -16,6 +20,7 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
@@ -23,16 +28,59 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error("Not allowed by CORS"));
+      const err = new Error("Origin not allowed by CORS.");
+      err.statusCode = 403;
+      return callback(err);
     },
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.path === "/chat" || req.path === "/health",
+  message: { error: "Too many requests. Please slow down and try again later." },
+});
+
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many chat requests. Please wait a few minutes and try again." },
+});
+
+app.use("/api", apiLimiter);
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+  },
+  fileFilter(req, file, cb) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.mimetype)) {
+      const err = new Error("Invalid image type. Only JPEG, PNG, and WebP images are allowed.");
+      err.statusCode = 400;
+      return cb(err);
+    }
+    return cb(null, true);
+  },
 });
+
+const MAX_CHAT_MESSAGE_CHARS = 2000;
+const MAX_HISTORY_TURNS = 10;
+const MAX_HISTORY_TURN_CHARS = 2000;
+const MAX_HISTORY_TOTAL_CHARS = 12000;
 
 const SYSTEM_INSTRUCTION = `Role:
 You are KrishiAI, a smart, multilingual digital assistant designed to help Indian farmers and agriculture workers in their own language (Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, etc.).
@@ -331,41 +379,68 @@ app.post("/api/support", async (req, res) => {
 });
 
 // AI chat endpoint (Gemini key stays on server)
-app.post("/api/chat", upload.single("image"), async (req, res) => {
+app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(500).json({ error: "Gemini API key is not configured on the server." });
+    if (req.body.message !== undefined && typeof req.body.message !== "string") {
+      return res.status(400).json({ error: "Invalid message format." });
+    }
+    const message = (req.body.message || "").trim();
+    if (message.length > MAX_CHAT_MESSAGE_CHARS) {
+      return res.status(400).json({
+        error: `Message must be ${MAX_CHAT_MESSAGE_CHARS} characters or fewer.`,
+      });
     }
 
-    const message = (req.body.message || "").trim();
-    const language = (req.body.language || "").trim();
+    const language =
+      typeof req.body.language === "string"
+        ? req.body.language.trim().slice(0, 50)
+        : "";
     if (!message && !req.file) {
       return res.status(400).json({ error: "Please provide a message or an image." });
     }
 
     let historyTurns = [];
-    if (req.body.history) {
-      try {
-        const parsed = JSON.parse(req.body.history);
-        if (Array.isArray(parsed)) {
-          historyTurns = parsed
-            .filter(
-              (turn) =>
-                turn &&
-                (turn.role === "user" || turn.role === "model") &&
-                typeof turn.text === "string" &&
-                turn.text.trim()
-            )
-            .slice(-12)
-            .map((turn) => ({
-              role: turn.role,
-              parts: [{ text: turn.text.trim() }],
-            }));
-        }
-      } catch {
-        // Ignore malformed history and continue with current turn
+    if (req.body.history !== undefined && req.body.history !== "") {
+      if (typeof req.body.history !== "string" || req.body.history.length > 50000) {
+        return res.status(400).json({ error: "Chat history exceeds maximum size." });
       }
+      let parsed;
+      try {
+        parsed = JSON.parse(req.body.history);
+      } catch {
+        return res.status(400).json({ error: "Invalid chat history format." });
+      }
+      if (!Array.isArray(parsed)) {
+        return res.status(400).json({ error: "Chat history must be an array." });
+      }
+
+      const validTurns = parsed
+        .filter(
+          (turn) =>
+            turn &&
+            (turn.role === "user" || turn.role === "model") &&
+            typeof turn.text === "string" &&
+            turn.text.trim()
+        )
+        .slice(-MAX_HISTORY_TURNS);
+
+      let totalChars = 0;
+      const bounded = [];
+      for (let i = validTurns.length - 1; i >= 0; i--) {
+        const text = validTurns[i].text.trim().slice(0, MAX_HISTORY_TURN_CHARS);
+        if (totalChars + text.length > MAX_HISTORY_TOTAL_CHARS) break;
+        totalChars += text.length;
+        bounded.unshift({
+          role: validTurns[i].role,
+          parts: [{ text }],
+        });
+      }
+      historyTurns = bounded;
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "Gemini service is not configured on the server." });
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -400,9 +475,39 @@ app.post("/api/chat", upload.single("image"), async (req, res) => {
 
     res.status(200).json({ reply: result.text });
   } catch (err) {
-    console.error("Gemini error:", err);
+    console.error("Gemini error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Error processing your query. Please try again." });
   }
+});
+
+app.use("/api", (req, res) => {
+  res.status(404).json({ error: "API route not found." });
+});
+
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({
+        error: "Image file is too large. Maximum allowed size is 5 MB.",
+      });
+    }
+    return res.status(400).json({ error: "Invalid file upload." });
+  }
+
+  if (err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON payload." });
+  }
+
+  if (err && err.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body is too large." });
+  }
+
+  if (err && err.statusCode >= 400 && err.statusCode < 500) {
+    return res.status(err.statusCode).json({ error: err.message });
+  }
+
+  console.error("Unhandled server error:", err && err.message ? err.message : "unknown");
+  return res.status(500).json({ error: "Internal server error." });
 });
 
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
