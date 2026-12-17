@@ -314,7 +314,10 @@ app.get("/api/prices", async (req, res) => {
   try {
     const apiKey = getConfiguredKey("MANDI_API_KEY");
     if (!apiKey) {
-      return res.status(503).json({ error: "Mandi prices service is not configured on the server." });
+      return res.status(503).json({
+        error: "Mandi prices service is not configured on the server.",
+        configured: false,
+      });
     }
 
     let limit = 32;
