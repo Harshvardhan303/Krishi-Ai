@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useLanguage } from "./context/LanguageContext";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function Priceupdate() {
+  const { t } = useLanguage();
   const [prices, setPrices] = useState([]);
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -47,20 +49,20 @@ function Priceupdate() {
       <div className="max-w-7xl mx-auto space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-            Mandi Prices
+            {t("prices", "title")}
           </h1>
           <div className="flex items-center gap-2">
             {prices.length > 0 && (
               <>
                 <label htmlFor="mandi-filter" className="sr-only">
-                  Filter by crop, market, district, or state
+                  {t("prices", "filterPlaceholder")}
                 </label>
                 <input
                   id="mandi-filter"
                   type="search"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Filter crop, market, state..."
+                  placeholder={t("prices", "filterPlaceholder")}
                   className="w-full sm:w-64 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                 />
               </>
@@ -71,7 +73,7 @@ function Priceupdate() {
                 onClick={fetchMandiPrices}
                 className="px-4 py-2 text-sm bg-green-700 text-white font-medium rounded-lg hover:bg-green-800 transition flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
               >
-                Refresh
+                {t("prices", "refresh")}
               </button>
             )}
           </div>
@@ -83,7 +85,7 @@ function Priceupdate() {
             aria-live="polite"
             className="bg-white border border-gray-200 rounded-xl p-8 text-center text-gray-700 animate-pulse"
           >
-            Loading Mandi Prices...
+            {t("prices", "loading")}
           </div>
         ) : error ? (
           <div
@@ -96,7 +98,7 @@ function Priceupdate() {
               onClick={fetchMandiPrices}
               className="px-4 py-2 text-sm bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
             >
-              Retry
+              {t("prices", "retry")}
             </button>
           </div>
         ) : filteredPrices.length === 0 ? (
@@ -105,8 +107,8 @@ function Priceupdate() {
             className="bg-white border border-gray-200 rounded-xl p-8 text-center text-gray-600"
           >
             {prices.length === 0
-              ? "No mandi price records available right now. Please check back later."
-              : "No matching mandi price records found for your filter."}
+              ? t("prices", "empty")
+              : t("prices", "noMatch")}
           </div>
         ) : (
           <>

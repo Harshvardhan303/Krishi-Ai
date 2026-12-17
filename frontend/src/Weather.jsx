@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { WiHumidity, WiStrongWind, WiRaindrop } from "react-icons/wi";
 import { FiAlertTriangle, FiSearch, FiMapPin } from "react-icons/fi";
 import { motion } from "framer-motion";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -12,6 +13,7 @@ function normalizeIconUrl(iconUrl) {
 }
 
 function Weather() {
+  const { t } = useLanguage();
   const [weatherData, setWeatherData] = useState(null);
   const [location, setLocation] = useState("Bengaluru");
   const [searchTerm, setSearchTerm] = useState("Bengaluru");
@@ -76,7 +78,7 @@ function Weather() {
     >
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-          Weather Forecast
+          {t("weather", "title")}
         </h1>
 
         {/* Search Bar */}
@@ -90,14 +92,14 @@ function Weather() {
           <div className="flex items-center gap-3 flex-1">
             <FiSearch className="text-gray-500 text-xl flex-shrink-0" aria-hidden="true" />
             <label htmlFor="weather-location-search" className="sr-only">
-              Search for a city or district
+              {t("weather", "searchPlaceholder")}
             </label>
             <input
               id="weather-location-search"
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search for a city or district..."
+              placeholder={t("weather", "searchPlaceholder")}
               maxLength={100}
               className="flex-1 bg-transparent outline-none text-gray-800 placeholder-gray-500 w-full py-1"
             />
@@ -106,7 +108,7 @@ function Weather() {
             type="submit"
             className="w-full sm:w-auto px-5 py-2.5 bg-green-700 text-white font-medium rounded-xl hover:bg-green-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
           >
-            Search
+            {t("weather", "searchBtn")}
           </button>
         </motion.form>
 
@@ -119,7 +121,7 @@ function Weather() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
           >
-            🌦️ Fetching weather details...
+            {t("weather", "loading")}
           </motion.div>
         )}
 
@@ -134,7 +136,7 @@ function Weather() {
               onClick={fetchWeatherData}
               className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-xl hover:bg-red-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
             >
-              Retry
+              {t("weather", "retry")}
             </button>
           </div>
         )}
@@ -144,7 +146,7 @@ function Weather() {
             role="status"
             className="bg-white border border-gray-200 rounded-2xl p-8 text-center text-gray-600"
           >
-            No weather data available for this location.
+            {t("weather", "empty")}
           </div>
         )}
 
@@ -165,7 +167,7 @@ function Weather() {
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-gray-800">
-                    Current Weather
+                    {t("weather", "currentWeather")}
                   </h2>
                   <p className="text-sm text-gray-600 flex items-center gap-1 mt-0.5">
                     <FiMapPin aria-hidden="true" />
@@ -199,21 +201,21 @@ function Weather() {
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                 <div className="p-3 rounded-lg bg-green-50">
                   <WiHumidity className="mx-auto text-3xl text-green-700" aria-hidden="true" />
-                  <p className="text-sm text-gray-600">Humidity</p>
+                  <p className="text-sm text-gray-600">{t("weather", "humidity")}</p>
                   <p className="font-semibold text-gray-900">
                     {weatherData.current.humidity ?? 0}%
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-green-50">
                   <WiStrongWind className="mx-auto text-3xl text-green-700" aria-hidden="true" />
-                  <p className="text-sm text-gray-600">Wind</p>
+                  <p className="text-sm text-gray-600">{t("weather", "wind")}</p>
                   <p className="font-semibold text-gray-900">
                     {weatherData.current.wind_kph ?? 0} km/h
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-green-50">
                   <WiRaindrop className="mx-auto text-3xl text-green-700" aria-hidden="true" />
-                  <p className="text-sm text-gray-600">Rain Chance</p>
+                  <p className="text-sm text-gray-600">{t("weather", "rainChance")}</p>
                   <p className="font-semibold text-gray-900">{rainChance}%</p>
                 </div>
               </div>
@@ -227,7 +229,7 @@ function Weather() {
               >
                 <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                   <FiAlertTriangle className="text-amber-600" aria-hidden="true" />
-                  Active Alerts
+                  {t("weather", "activeAlerts")}
                 </h2>
                 <div className="mt-4 space-y-3">
                   {alerts.map((alert, index) => {
@@ -269,7 +271,7 @@ function Weather() {
                 className="md:col-span-2 bg-white p-4 sm:p-6 rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition"
               >
                 <h2 className="text-lg font-semibold text-gray-800 mb-4">
-                  {forecastDays.length}-Day Forecast
+                  {forecastDays.length}-{t("weather", "forecastSuffix")}
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
                   {forecastDays.map((day) => {

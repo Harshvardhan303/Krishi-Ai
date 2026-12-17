@@ -1,4 +1,5 @@
 import React from "react";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
 
 const schemes = [
@@ -110,11 +111,12 @@ const schemes = [
 ];
 
 function Schemes() {
+  const { t } = useLanguage();
   return (
     <main id="main-content" className="flex-1 bg-gradient-to-b from-green-50 via-white to-green-100 p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-3xl sm:text-4xl font-bold mb-8 text-gray-800 text-center sm:text-left">
-            Farmer Welfare Schemes
+            {t("schemes", "title")}
           </h1>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -135,7 +137,7 @@ function Schemes() {
                         : "bg-red-100 text-red-800"
                     }`}
                   >
-                    {scheme.status}
+                    {scheme.status === "Active" ? t("schemes", "active") : scheme.status}
                   </span>
                 </div>
 
@@ -179,7 +181,7 @@ function Schemes() {
                     aria-label={`Learn more about ${scheme.name} (opens in new tab)`}
                     className="inline-flex items-center gap-1 text-sm font-medium text-green-800 hover:text-green-950 border border-green-300 rounded-md px-3 py-1.5 hover:bg-green-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
                   >
-                    Learn More
+                    {t("schemes", "learnMore")}
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       className="h-4 w-4"

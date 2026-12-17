@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Feedback from "./components/feedback";
 import { FaPhoneAlt, FaEnvelope } from "react-icons/fa";
+import { useLanguage } from "./context/LanguageContext";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -8,6 +9,7 @@ const SUPPORT_PHONE = "7270849989";
 const SUPPORT_EMAIL = "harshvardhantiwari65@gmail.com";
 
 const Support = () => {
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -67,17 +69,17 @@ const Support = () => {
   const infoCardsData = [
     {
       icon: <FaPhoneAlt aria-hidden="true" />,
-      title: "Phone Support",
+      title: t("support", "phoneSupport"),
       line1: `+91 ${SUPPORT_PHONE}`,
-      line2: "Call for farmer assistance",
+      line2: t("support", "phoneSub"),
       action: `tel:+91${SUPPORT_PHONE}`,
       ariaLabel: `Call farmer support at +91 ${SUPPORT_PHONE}`,
     },
     {
       icon: <FaEnvelope aria-hidden="true" />,
-      title: "Email Support",
+      title: t("support", "emailSupport"),
       line1: SUPPORT_EMAIL,
-      line2: "Reach us by email anytime",
+      line2: t("support", "emailSub"),
       action: `mailto:${SUPPORT_EMAIL}`,
       ariaLabel: `Email farmer support at ${SUPPORT_EMAIL}`,
     },
@@ -90,7 +92,7 @@ const Support = () => {
     >
       <div className="mx-auto w-full max-w-6xl">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-6">
-          Farmer Support & Feedback
+          {t("support", "title")}
         </h1>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
@@ -104,11 +106,10 @@ const Support = () => {
                 id="support-form-heading"
                 className="text-xl sm:text-2xl font-semibold text-gray-800 mb-2"
               >
-                Contact Support
+                {t("support", "contactTitle")}
               </h2>
               <p className="text-sm text-gray-600 mb-6">
-                Need help with crops, weather alerts, or using KrishiAI? Send us
-                a support request.
+                {t("support", "contactDesc")}
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -117,7 +118,7 @@ const Support = () => {
                     htmlFor="support-name"
                     className="block text-sm font-medium text-gray-700 mb-1"
                   >
-                    Full Name
+                    {t("support", "fullName")}
                   </label>
                   <input
                     id="support-name"
@@ -126,7 +127,7 @@ const Support = () => {
                     autoComplete="name"
                     value={formData.name}
                     onChange={handleChange}
-                    placeholder="Enter your name"
+                    placeholder={t("support", "fullNamePlaceholder")}
                     minLength={2}
                     maxLength={100}
                     required
@@ -140,7 +141,7 @@ const Support = () => {
                       htmlFor="support-email"
                       className="block text-sm font-medium text-gray-700 mb-1"
                     >
-                      Email Address
+                      {t("support", "email")}
                     </label>
                     <input
                       id="support-email"
@@ -149,7 +150,7 @@ const Support = () => {
                       autoComplete="email"
                       value={formData.email}
                       onChange={handleChange}
-                      placeholder="Enter your email"
+                      placeholder={t("support", "emailPlaceholder")}
                       maxLength={254}
                       required
                       className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
@@ -160,7 +161,7 @@ const Support = () => {
                       htmlFor="support-phone"
                       className="block text-sm font-medium text-gray-700 mb-1"
                     >
-                      Phone Number (optional)
+                      {t("support", "phone")}
                     </label>
                     <input
                       id="support-phone"
@@ -170,7 +171,7 @@ const Support = () => {
                       inputMode="tel"
                       value={formData.phone}
                       onChange={handleChange}
-                      placeholder="Enter your phone number"
+                      placeholder={t("support", "phonePlaceholder")}
                       maxLength={20}
                       className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                     />
@@ -182,7 +183,7 @@ const Support = () => {
                     htmlFor="support-message"
                     className="block text-sm font-medium text-gray-700 mb-1"
                   >
-                    How can we help?
+                    {t("support", "helpLabel")}
                   </label>
                   <textarea
                     id="support-message"
@@ -190,7 +191,7 @@ const Support = () => {
                     rows={4}
                     value={formData.message}
                     onChange={handleChange}
-                    placeholder="Describe your issue or question..."
+                    placeholder={t("support", "helpPlaceholder")}
                     minLength={5}
                     maxLength={2000}
                     required
@@ -203,7 +204,7 @@ const Support = () => {
                   disabled={submitting}
                   className="w-full sm:w-auto px-6 py-2.5 bg-[#2f7a38] text-white font-medium rounded-lg hover:bg-green-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
                 >
-                  {submitting ? "Sending..." : "Send Support Request"}
+                  {submitting ? t("support", "sending") : t("support", "submitBtn")}
                 </button>
 
                 {supportStatus.text && (
@@ -230,7 +231,7 @@ const Support = () => {
                 id="feedback-section-heading"
                 className="text-xl sm:text-2xl font-semibold text-gray-800 mb-4"
               >
-                Share Feedback
+                {t("support", "shareFeedback")}
               </h2>
               <Feedback />
             </section>

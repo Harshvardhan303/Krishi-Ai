@@ -6,55 +6,51 @@ import { IoNotifications } from "react-icons/io5";
 import { FaNewspaper, FaFile, FaCloud } from "react-icons/fa";
 import { HiTrendingUp } from "react-icons/hi";
 import TypingText from "./components/typingtext";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
-
-const FEATURE_CARDS = [
-  {
-    to: "/query",
-    icon: <LuBotMessageSquare className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "AI Assistant",
-    description:
-      "Get instant answers to farming questions with text, voice, and crop image AI chat",
-  },
-  {
-    to: "/alerts",
-    icon: <IoNotifications className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "Smart Alerts",
-    description:
-      "Quick access to weather warnings, welfare schemes, and mandi price updates",
-  },
-  {
-    to: "/weather",
-    icon: <FaCloud className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "Weather Forecast",
-    description:
-      "Check 7-day forecasts, rain probability, humidity, and local weather alerts",
-  },
-  {
-    to: "/priceupdate",
-    icon: <HiTrendingUp className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "Mandi Prices",
-    description:
-      "Explore latest agricultural market min, max, and modal prices across mandis",
-  },
-  {
-    to: "/schemes",
-    icon: <FaFile className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "Government Schemes",
-    description:
-      "Explore subsidies, crop insurance, and welfare benefits available for farmers",
-  },
-  {
-    to: "/news",
-    icon: <FaNewspaper className="text-green-700 w-6 h-6" aria-hidden="true" />,
-    title: "Latest News",
-    description:
-      "Stay updated with Indian agricultural policies, innovations, and kisan news",
-  },
-];
 
 function App() {
   const [videoMissing, setVideoMissing] = useState(false);
+  const { t } = useLanguage();
+
+  const featureCards = [
+    {
+      to: "/query",
+      icon: <LuBotMessageSquare className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardQueryTitle"),
+      description: t("home", "cardQueryDesc"),
+    },
+    {
+      to: "/alerts",
+      icon: <IoNotifications className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardAlertsTitle"),
+      description: t("home", "cardAlertsDesc"),
+    },
+    {
+      to: "/weather",
+      icon: <FaCloud className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardWeatherTitle"),
+      description: t("home", "cardWeatherDesc"),
+    },
+    {
+      to: "/priceupdate",
+      icon: <HiTrendingUp className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardPricesTitle"),
+      description: t("home", "cardPricesDesc"),
+    },
+    {
+      to: "/schemes",
+      icon: <FaFile className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardSchemesTitle"),
+      description: t("home", "cardSchemesDesc"),
+    },
+    {
+      to: "/news",
+      icon: <FaNewspaper className="text-green-700 w-6 h-6" aria-hidden="true" />,
+      title: t("home", "cardNewsTitle"),
+      description: t("home", "cardNewsDesc"),
+    },
+  ];
 
   return (
     <main
@@ -73,14 +69,13 @@ function App() {
         >
           <div className="z-10 flex flex-col items-center gap-3 sm:gap-4 max-w-3xl">
             <h1 className="text-2xl sm:text-4xl md:text-5xl font-black tracking-tight">
-              Welcome to Your Digital Krishi Officer
+              {t("home", "heroTitle")}
             </h1>
             <p className="text-lg sm:text-2xl md:text-3xl font-bold tracking-tight text-green-100">
-              Empowering Farmers with Technology
+              {t("home", "heroSubtitle")}
             </p>
             <p className="max-w-2xl text-sm sm:text-base md:text-lg text-green-50">
-              Your personalized assistant for all your farming needs. Get
-              real-time updates and expert advice to maximize your yield.
+              {t("home", "heroDesc")}
             </p>
             <div className="relative group w-full max-w-md mx-auto mt-3">
               <Link
@@ -104,10 +99,10 @@ function App() {
             id="platform-features-heading"
             className="text-xl sm:text-2xl font-bold text-gray-900 mb-5"
           >
-            Everything You Need in One Platform
+            {t("home", "featuresHeading")}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {FEATURE_CARDS.map((card) => (
+            {featureCards.map((card) => (
               <Link
                 key={card.to}
                 to={card.to}
@@ -133,11 +128,10 @@ function App() {
         <section className="mt-12 bg-white py-8 sm:py-10 rounded-2xl border border-gray-200 shadow-sm">
           <div className="max-w-4xl mx-auto text-center px-4 sm:px-6">
             <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">
-              Watch How KrishiAI Empowers Farmers
+              {t("home", "videoTitle")}
             </h2>
             <p className="text-gray-600 mb-6 max-w-2xl mx-auto text-sm sm:text-base">
-              Learn how technology helps farmers increase productivity, reduce
-              risks, and make data-driven decisions for a better harvest.
+              {t("home", "videoDesc")}
             </p>
             <div className="relative rounded-xl overflow-hidden shadow-md border border-gray-200">
               {!videoMissing ? (

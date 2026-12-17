@@ -1,9 +1,11 @@
 import React, { useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 import "./feed.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function Feedback() {
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -54,18 +56,18 @@ function Feedback() {
   return (
     <div className="feedback-wrapper">
       <div className="feedback-card">
-        <h3>🌾 Farmer Feedback Form</h3>
-        <p>We value your thoughts! Your feedback helps us serve you better.</p>
+        <h3>{t("feedback", "title")}</h3>
+        <p>{t("feedback", "subtitle")}</p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="feedback-name">Your Name</label>
+            <label htmlFor="feedback-name">{t("feedback", "nameLabel")}</label>
             <input
               id="feedback-name"
               type="text"
               name="name"
               autoComplete="name"
-              placeholder="Enter your name"
+              placeholder={t("feedback", "namePlaceholder")}
               minLength={2}
               maxLength={100}
               value={formData.name}
@@ -75,13 +77,13 @@ function Feedback() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="feedback-email">Email Address</label>
+            <label htmlFor="feedback-email">{t("feedback", "emailLabel")}</label>
             <input
               id="feedback-email"
               type="email"
               name="email"
               autoComplete="email"
-              placeholder="Enter your email"
+              placeholder={t("feedback", "emailPlaceholder")}
               maxLength={254}
               value={formData.email}
               onChange={handleChange}
@@ -90,11 +92,11 @@ function Feedback() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="feedback-message">Your Feedback</label>
+            <label htmlFor="feedback-message">{t("feedback", "msgLabel")}</label>
             <textarea
               id="feedback-message"
               name="message"
-              placeholder="Tell us your experience or suggestions..."
+              placeholder={t("feedback", "msgPlaceholder")}
               minLength={5}
               maxLength={2000}
               value={formData.message}
@@ -104,7 +106,7 @@ function Feedback() {
           </div>
 
           <button type="submit" disabled={submitting} className="submit-btn">
-            {submitting ? "Submitting..." : "🌱 Submit Feedback"}
+            {submitting ? t("feedback", "submitting") : t("feedback", "submitBtn")}
           </button>
         </form>
 

@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 import { FaCloud } from "react-icons/fa";
 import { HiTrendingUp } from "react-icons/hi";
 import { GiFarmTractor } from "react-icons/gi";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
 
 function Alerts() {
+  const { t } = useLanguage();
   return (
     <main
       id="main-content"
@@ -13,7 +15,7 @@ function Alerts() {
     >
       <section className="w-full max-w-6xl">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-6 sm:mb-8">
-          Alerts & Live Updates
+          {t("alerts", "title")}
         </h1>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -27,13 +29,10 @@ function Alerts() {
                 <FaCloud className="text-white w-6 h-6" aria-hidden="true" />
               </div>
               <h2 className="text-lg font-semibold text-gray-900">
-                Weather Forecasting
+                {t("alerts", "weatherTitle")}
               </h2>
             </div>
-            <p className="text-sm text-gray-600">
-              Area-wise weather updates, temperature trends, and rain
-              predictions.
-            </p>
+            <p className="text-sm text-gray-600">{t("alerts", "weatherDesc")}</p>
           </Link>
 
           {/* Schemes */}
@@ -45,12 +44,11 @@ function Alerts() {
               <div className="flex items-center justify-center w-12 h-12 bg-amber-600 rounded-xl">
                 <GiFarmTractor className="text-white w-6 h-6" aria-hidden="true" />
               </div>
-              <h2 className="text-lg font-semibold text-gray-900">Schemes</h2>
+              <h2 className="text-lg font-semibold text-gray-900">
+                {t("alerts", "schemesTitle")}
+              </h2>
             </div>
-            <p className="text-sm text-gray-600">
-              Latest government schemes and farmer benefits available in your
-              area.
-            </p>
+            <p className="text-sm text-gray-600">{t("alerts", "schemesDesc")}</p>
           </Link>
 
           {/* Price Update */}
@@ -63,12 +61,10 @@ function Alerts() {
                 <HiTrendingUp className="text-white w-6 h-6" aria-hidden="true" />
               </div>
               <h2 className="text-lg font-semibold text-gray-900">
-                Price Update
+                {t("alerts", "pricesTitle")}
               </h2>
             </div>
-            <p className="text-sm text-gray-600">
-              Live Market and Mandi commodity price analysis.
-            </p>
+            <p className="text-sm text-gray-600">{t("alerts", "pricesDesc")}</p>
           </Link>
         </div>
       </section>

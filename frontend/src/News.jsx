@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { useLanguage } from "./context/LanguageContext";
 import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -77,6 +78,7 @@ function isSafeHttpUrl(url) {
 }
 
 const News = () => {
+  const { t } = useLanguage();
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -122,7 +124,7 @@ const News = () => {
     <main id="main-content" className="flex-1 bg-green-50 p-4 sm:p-6">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-2xl sm:text-3xl text-green-900 text-center font-bold mb-6">
-          🌾 Agriculture & Kisan News (India)
+          {t("news", "title")}
         </h1>
 
         {loading && (
@@ -131,7 +133,7 @@ const News = () => {
             aria-live="polite"
             className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-green-800 animate-pulse"
           >
-            Loading latest agriculture news...
+            {t("news", "loading")}
           </div>
         )}
 
@@ -146,7 +148,7 @@ const News = () => {
               onClick={fetchNews}
               className="px-4 py-2 text-sm bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
             >
-              Retry
+              {t("news", "retry")}
             </button>
           </div>
         )}
@@ -156,8 +158,7 @@ const News = () => {
             role="status"
             className="max-w-xl mx-auto bg-white border border-green-200 rounded-xl p-8 text-center text-gray-700"
           >
-            🌾 No agriculture news articles found right now. Please check back
-            later.
+            {t("news", "empty")}
           </div>
         )}
 
@@ -196,7 +197,7 @@ const News = () => {
                     rel="noopener noreferrer"
                     className="mt-4 inline-block text-white bg-green-700 hover:bg-green-800 px-3 py-2 rounded-lg transition text-sm font-medium text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
                   >
-                    Read More
+                    {t("news", "readMore")}
                   </a>
                 )}
               </article>
