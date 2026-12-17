@@ -111,7 +111,7 @@ const schemes = [
 
 function Schemes() {
   return (
-    <main className="flex-1 bg-gradient-to-b from-green-50 via-white to-green-100 p-6">
+    <main id="main-content" className="flex-1 bg-gradient-to-b from-green-50 via-white to-green-100 p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-3xl sm:text-4xl font-bold mb-8 text-gray-800 text-center sm:text-left">
             Farmer Welfare Schemes
@@ -176,7 +176,8 @@ function Schemes() {
                     href={scheme.link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-green-700 hover:text-green-900 border border-green-200 rounded-md px-3 py-1 hover:bg-green-50 transition"
+                    aria-label={`Learn more about ${scheme.name} (opens in new tab)`}
+                    className="inline-flex items-center gap-1 text-sm font-medium text-green-800 hover:text-green-950 border border-green-300 rounded-md px-3 py-1.5 hover:bg-green-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
                   >
                     Learn More
                     <svg

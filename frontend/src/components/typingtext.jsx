@@ -15,7 +15,7 @@ const TypingText = () => {
   }, []);
 
   return (
-    <span className="flex-1 text-center text-white font-bold text-[1.2rem] transition-all group-hover:text-[1.25rem]">
+    <span className="flex-1 text-center text-white font-bold text-sm sm:text-base md:text-lg transition-all">
       {displayText}
     </span>
   );
