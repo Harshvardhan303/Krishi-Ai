@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import "./feed.css";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 function Feedback() {
   const [formData, setFormData] = useState({
     name: "",
@@ -17,7 +19,7 @@ function Feedback() {
     e.preventDefault();
     setStatus("Sending feedback...");
     try {
-      const res = await fetch("http://localhost:5000/api/feedback", {
+      const res = await fetch(`${API_BASE_URL}/api/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
