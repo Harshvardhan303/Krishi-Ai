@@ -185,6 +185,13 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+function requireDatabase(req, res, next) {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ error: "Database service is currently unavailable." });
+  }
+  return next();
+}
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
@@ -336,6 +343,9 @@ app.post("/api/feedback", async (req, res) => {
     if (error) {
       return res.status(400).json({ error });
     }
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ error: "Database service is currently unavailable." });
+    }
 
     const feedback = new Feedback({
       name: data.name,
@@ -345,18 +355,18 @@ app.post("/api/feedback", async (req, res) => {
     await feedback.save();
     res.status(201).json({ message: "Feedback submitted successfully" });
   } catch (err) {
-    console.error("Feedback error:", err);
+    console.error("Feedback error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Server error" });
   }
 });
 
 // Protected endpoint to list feedback
-app.get("/api/feedback", requireAdmin, async (req, res) => {
+app.get("/api/feedback", requireAdmin, requireDatabase, async (req, res) => {
   try {
     const feedbackList = await Feedback.find().sort({ submittedAt: -1 });
     res.status(200).json(feedbackList);
   } catch (err) {
-    console.error("Fetch feedback error:", err);
+    console.error("Fetch feedback error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -368,12 +378,15 @@ app.post("/api/support", async (req, res) => {
     if (error) {
       return res.status(400).json({ error });
     }
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ error: "Database service is currently unavailable." });
+    }
 
     const supportRequest = new Support(data);
     await supportRequest.save();
     res.status(201).json({ message: "Support request submitted successfully" });
   } catch (err) {
-    console.error("Support error:", err);
+    console.error("Support error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Server error" });
   }
 });
