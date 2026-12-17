@@ -68,6 +68,24 @@ if (!MONGO_URI) {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SAFE_TEXT_PARAM_REGEX = /^[\p{L}\p{N}\s,.'()-]{1,100}$/u;
+const COUNTRY_CODE_REGEX = /^[a-z]{2}$/i;
+
+async function fetchUpstreamJson(url, notFoundMessage) {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    const err = new Error(
+      response.status === 400 && notFoundMessage
+        ? notFoundMessage
+        : "Upstream service request failed."
+    );
+    err.statusCode = response.status === 400 && notFoundMessage ? 404 : 502;
+    throw err;
+  }
+  return response.json();
+}
 
 function validateContactInput({ name, email, message, phone }) {
   const cleanName = typeof name === "string" ? name.trim() : "";
@@ -121,6 +139,146 @@ function requireAdmin(req, res, next) {
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok" });
+});
+
+// Proxy: WeatherAPI
+app.get("/api/weather", async (req, res) => {
+  try {
+    const apiKey = process.env.WEATHER_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "Weather service is not configured on the server." });
+    }
+
+    const rawLocation = req.query.location === undefined ? "Bengaluru" : req.query.location;
+    if (typeof rawLocation !== "string") {
+      return res.status(400).json({ error: "Invalid location parameter." });
+    }
+    const location = rawLocation.trim();
+    if (!location || !SAFE_TEXT_PARAM_REGEX.test(location)) {
+      return res.status(400).json({ error: "Location must be 1-100 valid characters." });
+    }
+
+    let days = 7;
+    if (req.query.days !== undefined) {
+      const parsedDays = Number(req.query.days);
+      if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 7) {
+        return res.status(400).json({ error: "Days must be an integer between 1 and 7." });
+      }
+      days = parsedDays;
+    }
+
+    const params = new URLSearchParams({
+      key: apiKey,
+      q: location,
+      days: String(days),
+      aqi: "no",
+      alerts: "yes",
+    });
+    const data = await fetchUpstreamJson(
+      `https://api.weatherapi.com/v1/forecast.json?${params.toString()}`,
+      "Location not found. Try again!"
+    );
+    res.status(200).json(data);
+  } catch (err) {
+    console.error("Weather proxy error:", err.message);
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 404 ? err.message : "Unable to fetch weather details." });
+  }
+});
+
+// Proxy: Mandi prices (data.gov.in)
+app.get("/api/prices", async (req, res) => {
+  try {
+    const apiKey = process.env.MANDI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "Mandi prices service is not configured on the server." });
+    }
+
+    let limit = 32;
+    if (req.query.limit !== undefined) {
+      const parsedLimit = Number(req.query.limit);
+      if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+        return res.status(400).json({ error: "Limit must be an integer between 1 and 100." });
+      }
+      limit = parsedLimit;
+    }
+
+    let offset = 0;
+    if (req.query.offset !== undefined) {
+      const parsedOffset = Number(req.query.offset);
+      if (!Number.isInteger(parsedOffset) || parsedOffset < 0) {
+        return res.status(400).json({ error: "Offset must be a non-negative integer." });
+      }
+      offset = parsedOffset;
+    }
+
+    const params = new URLSearchParams({
+      "api-key": apiKey,
+      format: "json",
+      limit: String(limit),
+      offset: String(offset),
+    });
+
+    if (req.query.state !== undefined) {
+      const state = typeof req.query.state === "string" ? req.query.state.trim() : "";
+      if (!state || !SAFE_TEXT_PARAM_REGEX.test(state)) {
+        return res.status(400).json({ error: "Invalid state filter." });
+      }
+      params.set("filters[state]", state);
+    }
+
+    if (req.query.commodity !== undefined) {
+      const commodity = typeof req.query.commodity === "string" ? req.query.commodity.trim() : "";
+      if (!commodity || !SAFE_TEXT_PARAM_REGEX.test(commodity)) {
+        return res.status(400).json({ error: "Invalid commodity filter." });
+      }
+      params.set("filters[commodity]", commodity);
+    }
+
+    const data = await fetchUpstreamJson(
+      `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?${params.toString()}`
+    );
+    res.status(200).json({ records: Array.isArray(data.records) ? data.records : [] });
+  } catch (err) {
+    console.error("Mandi prices proxy error:", err.message);
+    res.status(err.statusCode || 502).json({ error: "Unable to fetch mandi prices." });
+  }
+});
+
+// Proxy: Agriculture News (newsdata.io)
+app.get("/api/news", async (req, res) => {
+  try {
+    const apiKey = process.env.NEWS_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "News service is not configured on the server." });
+    }
+
+    const rawQuery = req.query.q === undefined ? "agriculture" : req.query.q;
+    if (typeof rawQuery !== "string") {
+      return res.status(400).json({ error: "Invalid query parameter." });
+    }
+    const q = rawQuery.trim();
+    if (!q || !SAFE_TEXT_PARAM_REGEX.test(q)) {
+      return res.status(400).json({ error: "Query must be 1-100 valid characters." });
+    }
+
+    const rawCountry = req.query.country === undefined ? "in" : req.query.country;
+    if (typeof rawCountry !== "string" || !COUNTRY_CODE_REGEX.test(rawCountry.trim())) {
+      return res.status(400).json({ error: "Country must be a 2-letter code." });
+    }
+
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      country: rawCountry.trim().toLowerCase(),
+      q,
+    });
+    const data = await fetchUpstreamJson(
+      `https://newsdata.io/api/1/news?${params.toString()}`
+    );
+    res.status(200).json({ results: Array.isArray(data.results) ? data.results : [] });
+  } catch (err) {
+    console.error("News proxy error:", err.message);
+    res.status(err.statusCode || 502).json({ error: "Unable to fetch agriculture news." });
+  }
 });
 
 // API endpoint to submit feedback
