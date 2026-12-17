@@ -4,10 +4,10 @@ import { FaPhoneAlt, FaEnvelope } from "react-icons/fa";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const Support = () => {
-  const defaultPhone = "9924681662";
-  const defaultEmail = "anuragkumarprajapati09@gmail.com";
+const SUPPORT_PHONE = "7270849989";
+const SUPPORT_EMAIL = "harshvardhantiwari65@gmail.com";
 
+const Support = () => {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -36,7 +36,7 @@ const Support = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setSupportStatus({
           type: "success",
@@ -64,107 +64,154 @@ const Support = () => {
     }
   };
 
-  // ✅ Dynamic Info Cards (with interactive actions)
   const infoCardsData = [
     {
-      icon: <FaPhoneAlt />,
+      icon: <FaPhoneAlt aria-hidden="true" />,
       title: "Phone Support",
-      line1: `+91 ${defaultPhone}`,
-      line2: "Toll-free for farmers",
-      action: `tel:${defaultPhone}`,
+      line1: `+91 ${SUPPORT_PHONE}`,
+      line2: "Call for farmer assistance",
+      action: `tel:+91${SUPPORT_PHONE}`,
+      ariaLabel: `Call farmer support at +91 ${SUPPORT_PHONE}`,
     },
     {
-      icon: <FaEnvelope />,
+      icon: <FaEnvelope aria-hidden="true" />,
       title: "Email Support",
-      line1: defaultEmail,
-      action: `mailto:${defaultEmail}`,
+      line1: SUPPORT_EMAIL,
+      line2: "Reach us by email anytime",
+      action: `mailto:${SUPPORT_EMAIL}`,
+      ariaLabel: `Email farmer support at ${SUPPORT_EMAIL}`,
     },
   ];
 
   return (
-      <div className="flex-1 bg-[#f8f7f2] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
-        <main className="container mx-auto grid grid-cols-1 lg:grid-cols-5 gap-8 w-full max-w-6xl">
-          {/* Left Form */}
-          <div className="lg:col-span-3 space-y-8">
-            <div className="bg-white p-8 rounded-xl border border-gray-200">
-              <h2 className="text-3xl font-semibold text-gray-800 mb-2">
+    <main
+      id="main-content"
+      className="flex-1 bg-[#f8f7f2] py-6 px-4 sm:px-6 lg:px-8 font-sans"
+    >
+      <div className="mx-auto w-full max-w-6xl">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-6">
+          Farmer Support & Feedback
+        </h1>
+
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
+          {/* Left Forms */}
+          <div className="lg:col-span-3 space-y-6">
+            <section
+              aria-labelledby="support-form-heading"
+              className="bg-white p-5 sm:p-8 rounded-xl border border-gray-200 shadow-sm"
+            >
+              <h2
+                id="support-form-heading"
+                className="text-xl sm:text-2xl font-semibold text-gray-800 mb-2"
+              >
                 Contact Support
               </h2>
               <p className="text-sm text-gray-600 mb-6">
-                Need help with crops, weather alerts, or your account? Send us a
-                support request.
+                Need help with crops, weather alerts, or using KrishiAI? Send us
+                a support request.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label
+                    htmlFor="support-name"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
                     Full Name
                   </label>
                   <input
+                    id="support-name"
                     type="text"
                     name="name"
+                    autoComplete="name"
                     value={formData.name}
                     onChange={handleChange}
                     placeholder="Enter your name"
+                    minLength={2}
+                    maxLength={100}
                     required
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                   />
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label
+                      htmlFor="support-email"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
                       Email Address
                     </label>
                     <input
+                      id="support-email"
                       type="email"
                       name="email"
+                      autoComplete="email"
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="Enter your email"
+                      maxLength={254}
                       required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label
+                      htmlFor="support-phone"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
                       Phone Number (optional)
                     </label>
                     <input
+                      id="support-phone"
                       type="tel"
                       name="phone"
+                      autoComplete="tel"
                       value={formData.phone}
                       onChange={handleChange}
                       placeholder="+91 98765 43210"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                      maxLength={20}
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                     />
                   </div>
                 </div>
+
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label
+                    htmlFor="support-message"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
                     How can we help?
                   </label>
                   <textarea
+                    id="support-message"
                     name="message"
                     rows={4}
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Describe your issue or question..."
+                    minLength={5}
+                    maxLength={2000}
                     required
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                   />
                 </div>
+
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 bg-[#3A8C54] text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-60 transition-colors"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-[#2f7a38] text-white font-medium rounded-lg hover:bg-green-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
                 >
                   {submitting ? "Sending..." : "Send Support Request"}
                 </button>
+
                 {supportStatus.text && (
                   <p
-                    className={`text-sm mt-2 ${
+                    role="status"
+                    aria-live="polite"
+                    className={`text-sm mt-2 font-medium ${
                       supportStatus.type === "error"
-                        ? "text-red-600"
+                        ? "text-red-700"
                         : "text-green-700"
                     }`}
                   >
@@ -172,59 +219,58 @@ const Support = () => {
                   </p>
                 )}
               </form>
-            </div>
+            </section>
 
-            <div className="bg-white p-8 rounded-xl border border-gray-200">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">
+            <section
+              aria-labelledby="feedback-section-heading"
+              className="bg-white p-5 sm:p-8 rounded-xl border border-gray-200 shadow-sm"
+            >
+              <h2
+                id="feedback-section-heading"
+                className="text-xl sm:text-2xl font-semibold text-gray-800 mb-4"
+              >
                 Share Feedback
               </h2>
               <Feedback />
-            </div>
+            </section>
           </div>
 
           {/* Right Contact Info Cards */}
-          <div className="lg:col-span-2 space-y-5">
-            {infoCardsData.map((card, index) => {
-              const CardContent = (
-                <div className="bg-white p-6 rounded-xl border border-gray-200 flex items-center hover:shadow-md transition-shadow duration-300">
-                  <div className="text-[#3A8C54] text-2xl mr-5">
+          <aside
+            aria-label="Direct support channels"
+            className="lg:col-span-2 space-y-4"
+          >
+            {infoCardsData.map((card) => (
+              <a
+                key={card.title}
+                href={card.action}
+                aria-label={card.ariaLabel}
+                className="block bg-white p-5 sm:p-6 rounded-xl border border-gray-200 hover:shadow-md transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex-shrink-0 text-[#2f7a38] text-2xl">
                     {card.icon}
                   </div>
-                  <div className="text-gray-700">
-                    <h3 className="font-semibold text-base text-gray-800">
+                  <div className="min-w-0 text-gray-700">
+                    <h2 className="font-semibold text-base text-gray-900">
                       {card.title}
-                    </h3>
-                    <p className="text-sm">{card.line1}</p>
+                    </h2>
+                    <p className="text-sm font-medium text-gray-800 break-all">
+                      {card.line1}
+                    </p>
                     {card.line2 && (
                       <span className="text-xs text-gray-500">
                         {card.line2}
                       </span>
                     )}
-                    {card.hasButton && (
-                      <button className="mt-2 px-4 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-100 transition-colors">
-                        {card.buttonText}
-                      </button>
-                    )}
                   </div>
                 </div>
-              );
-
-              // If card has an action (phone/email), wrap in <a>
-              return card.action ? (
-                <a
-                  key={index}
-                  href={card.action}
-                  className="block hover:no-underline"
-                >
-                  {CardContent}
-                </a>
-              ) : (
-                <div key={index}>{CardContent}</div>
-              );
-            })}
-          </div>
-        </main>
+              </a>
+            ))}
+          </aside>
+        </div>
       </div>
+    </main>
   );
 };
 

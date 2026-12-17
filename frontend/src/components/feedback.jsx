@@ -9,7 +9,8 @@ function Feedback() {
     email: "",
     message: "",
   });
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", text: "" });
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -17,7 +18,9 @@ function Feedback() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setStatus("Sending feedback...");
+    setSubmitting(true);
+    setStatus({ type: "", text: "Sending feedback..." });
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/feedback`, {
         method: "POST",
@@ -25,31 +28,46 @@ function Feedback() {
         body: JSON.stringify(formData),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setStatus("✅ Thank you! Your feedback has been received.");
+        setStatus({
+          type: "success",
+          text: "✅ Thank you! Your feedback has been received.",
+        });
         setFormData({ name: "", email: "", message: "" });
       } else {
-        setStatus("❌ Error: " + data.error);
+        setStatus({
+          type: "error",
+          text: `❌ ${data.error || "Could not submit feedback."}`,
+        });
       }
-    } catch (err) {
-      setStatus("❌ Could not send feedback. Please try again.");
+    } catch {
+      setStatus({
+        type: "error",
+        text: "❌ Could not send feedback. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div className="feedback-wrapper">
       <div className="feedback-card">
-        <h2>🌾 Farmer Feedback Form</h2>
+        <h3>🌾 Farmer Feedback Form</h3>
         <p>We value your thoughts! Your feedback helps us serve you better.</p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Your Name</label>
+            <label htmlFor="feedback-name">Your Name</label>
             <input
+              id="feedback-name"
               type="text"
               name="name"
+              autoComplete="name"
               placeholder="Enter your name"
+              minLength={2}
+              maxLength={100}
               value={formData.name}
               onChange={handleChange}
               required
@@ -57,11 +75,14 @@ function Feedback() {
           </div>
 
           <div className="form-group">
-            <label>Email Address</label>
+            <label htmlFor="feedback-email">Email Address</label>
             <input
+              id="feedback-email"
               type="email"
               name="email"
+              autoComplete="email"
               placeholder="Enter your email"
+              maxLength={254}
               value={formData.email}
               onChange={handleChange}
               required
@@ -69,22 +90,36 @@ function Feedback() {
           </div>
 
           <div className="form-group">
-            <label>Your Feedback</label>
+            <label htmlFor="feedback-message">Your Feedback</label>
             <textarea
+              id="feedback-message"
               name="message"
               placeholder="Tell us your experience or suggestions..."
+              minLength={5}
+              maxLength={2000}
               value={formData.message}
               onChange={handleChange}
               required
-            ></textarea>
+            />
           </div>
 
-          <button type="submit" className="submit-btn">
-            🌱 Submit Feedback
+          <button type="submit" disabled={submitting} className="submit-btn">
+            {submitting ? "Submitting..." : "🌱 Submit Feedback"}
           </button>
         </form>
 
-        <p className="status">{status}</p>
+        {status.text && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="status"
+            style={{
+              color: status.type === "error" ? "#b91c1c" : "#15803d",
+            }}
+          >
+            {status.text}
+          </p>
+        )}
       </div>
     </div>
   );
