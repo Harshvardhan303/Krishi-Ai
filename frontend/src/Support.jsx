@@ -1,21 +1,6 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
 import Feedback from "./components/feedback";
-import {
-  FaPhoneAlt,
-  FaEnvelope,
-  FaComments,
-  FaClock,
-  FaHeadphones,
-} from "react-icons/fa";
-import {
-  IoHomeSharp,
-  IoArrowBackCircleOutline,
-  IoNewspaperOutline,
-} from "react-icons/io5";
-import { TiMessages } from "react-icons/ti";
-import { FaRegBell } from "react-icons/fa";
-import logo2 from "/logo2.jpg";
+import { FaPhoneAlt, FaEnvelope } from "react-icons/fa";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -97,74 +82,7 @@ const Support = () => {
   ];
 
   return (
-    <div>
-      {/* Header Section */}
-      <header className="sticky top-0 z-15 flex items-center justify-between whitespace-nowrap border-b border-[#42cf17]/20 bg-[#f6f8f6]/95 px-10 py-4">
-        {/* Logo */}
-        <div>
-          <img
-            src={logo2}
-            alt="logo"
-            className="w-[6rem] h-auto flex items-center gap-3 text-zinc-900 dark:text-white"
-          />
-        </div>
-
-        {/* Navigation */}
-        <nav className="hidden md:flex items-center gap-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoHomeSharp className="text-[1.5rem]" />
-            <span>HOME</span>
-          </Link>
-
-          <Link
-            to="/query"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <TiMessages className="text-[1.5rem]" />
-            <span>QUERY</span>
-          </Link>
-
-          <Link
-            to="/alerts"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaRegBell className="text-[1.5rem]" />
-            <span>ALERTS</span>
-          </Link>
-
-          <Link
-            to="/news"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoNewspaperOutline className="text-[1.5rem]" />
-            <span>NEWS</span>
-          </Link>
-
-          <Link
-            to="/support"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaHeadphones className="text-[1.5rem]" />
-            <span>SUPPORT</span>
-          </Link>
-        </nav>
-
-        {/* Back Button */}
-        <div className="flex items-center gap-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoArrowBackCircleOutline className="text-[1.5rem]" />
-          </Link>
-        </div>
-      </header>
-
-      {/* Main Support Section */}
-      <div className="bg-[#f8f7f2] min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
+      <div className="flex-1 bg-[#f8f7f2] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
         <main className="container mx-auto grid grid-cols-1 lg:grid-cols-5 gap-8 w-full max-w-6xl">
           {/* Left Form */}
           <div className="lg:col-span-3 space-y-8">
@@ -307,7 +225,6 @@ const Support = () => {
           </div>
         </main>
       </div>
-    </div>
   );
 };
 

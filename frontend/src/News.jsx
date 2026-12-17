@@ -1,15 +1,5 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { Routes, Route, Link } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { IoHomeSharp } from "react-icons/io5";
-import { TiMessages } from "react-icons/ti";
-import { FaRegBell } from "react-icons/fa";
-import { IoNewspaperOutline } from "react-icons/io5";
-import { FaHeadphones } from "react-icons/fa6";
-import { IoArrowBackCircleOutline } from "react-icons/io5";
+import React, { useEffect, useState } from "react";
 import "./App.css";
-import logo2 from "/logo2.jpg";
 
 const News = () => {
   const [news, setNews] = useState([]);
@@ -129,72 +119,7 @@ const News = () => {
     );
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col">
-      <header className="sticky top-0 z-15 flex items-center justify-between whitespace-nowrap border-b border-[#42cf17]/20 bg-[#f6f8f6]/95 px-10 py-4">
-        {/* Logo */}
-        <div>
-          <img
-            src={logo2}
-            alt="logo"
-            className="w-[6rem] h-auto flex items-center gap-3 text-zinc-900 dark:text-white"
-          />
-        </div>
-
-        {/* Nav bar section */}
-        <nav className="hidden md:flex items-center gap-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoHomeSharp className="text-[1.5rem]" />
-            <span>HOME</span>
-          </Link>
-          {/* query */}
-          <Link
-            to="/query"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <TiMessages className="text-[1.5rem]" />
-            <span>QUERY</span>
-          </Link>
-          {/* ALERTS */}
-          <Link
-            to="/alerts"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaRegBell className="text-[1.5rem]" />
-            <span>ALERTS</span>
-          </Link>
-          {/* NEWS */}
-          <Link
-            to="/news"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoNewspaperOutline className="text-[1.5rem]" />
-            <span>NEWS</span>
-          </Link>
-          {/* SUPPORT */}
-          <Link
-            to="/support"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaHeadphones className="text-[1.5rem]" />
-            <span>SUPPORT</span>
-          </Link>
-        </nav>
-
-        {/* Right side actions */}
-        <div className="flex items-center gap-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoArrowBackCircleOutline className="text-[1.5rem]" />
-          </Link>
-        </div>
-      </header>
-
-      <div className="bg-green-50 min-h-screen p-6">
+    <main className="flex-1 bg-green-50 p-6">
         <h1 className="text-3xl text-green-800 text-center font-bold mb-6">
           🌾 Agriculture & Kisan News (India)
         </h1>
@@ -231,8 +156,7 @@ const News = () => {
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </main>
   );
 };
 

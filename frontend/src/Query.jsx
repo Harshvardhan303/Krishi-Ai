@@ -1,15 +1,6 @@
 import React, { useState, useRef } from "react";
-import { Link } from "react-router-dom";
-import { IoHomeSharp } from "react-icons/io5";
-import { TiMessages } from "react-icons/ti";
-import { FaRegBell } from "react-icons/fa";
-import { IoNewspaperOutline } from "react-icons/io5";
-import { FaHeadphones } from "react-icons/fa6";
-import { IoCloudUpload } from "react-icons/io5";
+import { IoCloudUpload, IoSend } from "react-icons/io5";
 import { FaMicrophone } from "react-icons/fa";
-import { IoSend } from "react-icons/io5";
-import { IoArrowBackCircleOutline } from "react-icons/io5";
-import logo2 from "/logo2.jpg";
 import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -146,74 +137,7 @@ function Query() {
   };
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col">
-      {/* HEADER */}
-      <header className="sticky top-0 z-15 flex items-center justify-between whitespace-nowrap border-b border-[#42cf17]/20 bg-[#f6f8f6]/95 px-10 py-4">
-        {/* Logo */}
-        <div>
-          <img
-            src={logo2}
-            alt="logo"
-            className="w-[6rem] h-auto flex items-center gap-3 text-zinc-900 dark:text-white"
-          />
-        </div>
-
-        {/* Nav bar section */}
-        <nav className="hidden md:flex items-center gap-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoHomeSharp className="text-[1.5rem]" />
-            <span>HOME</span>
-          </Link>
-          {/* query */}
-          <Link
-            to="/query"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <TiMessages className="text-[1.5rem]" />
-            <span>QUERY</span>
-          </Link>
-          {/* ALERTS */}
-          <Link
-            to="/alerts"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaRegBell className="text-[1.5rem]" />
-            <span>ALERTS</span>
-          </Link>
-          {/* NEWS */}
-          <Link
-            to="/news"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoNewspaperOutline className="text-[1.5rem]" />
-            <span>NEWS</span>
-          </Link>
-          {/* SUPPORT */}
-          <Link
-            to="/support"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaHeadphones className="text-[1.5rem]" />
-            <span>SUPPORT</span>
-          </Link>
-        </nav>
-
-        {/* Right side actions */}
-        <div className="flex items-center gap-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoArrowBackCircleOutline className="text-[1.5rem]" />
-          </Link>
-        </div>
-      </header>
-
-      {/* MAIN */}
-      <main className="w-full min-h-screen flex items-center justify-center bg-[#f0f2f0] p-4 sm:p-6">
+    <main className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-4 sm:p-6">
         <div className="w-full max-w-3xl h-[85vh] bg-[#f9f8f3] shadow-xl rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between bg-white border-b border-gray-200 px-4 sm:px-5 py-3 shadow-sm flex-shrink-0">
@@ -316,7 +240,6 @@ function Query() {
           </div>
         </div>
       </main>
-    </div>
   );
 }
 

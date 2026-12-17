@@ -1,10 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { IoHomeSharp, IoNewspaperOutline } from "react-icons/io5";
-import { TiMessages } from "react-icons/ti";
-import { FaRegBell, FaHeadphones } from "react-icons/fa6";
-import { IoArrowBackCircleOutline } from "react-icons/io5";
-import logo2 from "/logo2.jpg";
 
 function Priceupdate() {
   const [prices, setPrices] = useState([]);
@@ -28,66 +22,7 @@ function Priceupdate() {
   }, []);
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col">
-      <header className="sticky top-0 z-15 flex items-center justify-between whitespace-nowrap border-b border-[#42cf17]/20 bg-[#f6f8f6]/95 px-10 py-4">
-        <div>
-          <img src={logo2} alt="logo" className="w-[6rem] h-auto" />
-        </div>
-
-        <nav className="hidden md:flex items-center gap-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoHomeSharp className="text-[1.5rem]" />
-            <span>HOME</span>
-          </Link>
-
-          <Link
-            to="/query"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <TiMessages className="text-[1.5rem]" />
-            <span>QUERY</span>
-          </Link>
-
-          <Link
-            to="/alerts"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaRegBell className="text-[1.5rem]" />
-            <span>ALERTS</span>
-          </Link>
-
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoNewspaperOutline className="text-[1.5rem]" />
-            <span>NEWS</span>
-          </Link>
-
-          <Link
-            to="/support"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <FaHeadphones className="text-[1.5rem]" />
-            <span>SUPPORT</span>
-          </Link>
-        </nav>
-
-        <div className="flex items-center gap-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-[1.2rem] font-sans font-medium text-white bg-[#42cf17] px-3 py-1.5 rounded-xl hover:bg-sky-500 transition-colors"
-          >
-            <IoArrowBackCircleOutline className="text-[1.5rem]" />
-          </Link>
-        </div>
-      </header>
-
-      <div className="relative flex min-h-screen w-full flex-col">
-        <main className="p-6">
+    <main className="flex-1 p-6">
           <h1 className="text-2xl font-bold mb-6">Mandi Prices</h1>
 
           <div className="overflow-x-auto">
@@ -134,8 +69,6 @@ function Priceupdate() {
             </table>
           </div>
         </main>
-      </div>
-    </div>
   );
 }
 
