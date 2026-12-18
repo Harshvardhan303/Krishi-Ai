@@ -75,9 +75,6 @@ export const TRANSLATIONS = {
       greeting:
         "👋 Hello! Ask in any language by text, voice, or crop photo — and choose any language for my reply.",
       thinking: "KrishiAI is thinking...",
-      disclaimerTitle: "Safety Disclaimer:",
-      disclaimerBody:
-        "AI advice is for general guidance only. Always verify pesticide, chemical, and fertilizer dosages with a local Krishi Vigyan Kendra (KVK) or certified agronomist and follow the product label before application.",
       inputPlaceholder: "Ask in any language about crops, weather, pests...",
       listen: "Listen",
       stopListen: "Stop",
@@ -212,9 +209,6 @@ export const TRANSLATIONS = {
       greeting:
         "👋 नमस्ते! किसी भी भाषा में लिखकर, बोलकर या फसल की फोटो भेजकर पूछें — और अपनी मनपसंद भाषा में जवाब पाएं।",
       thinking: "KrishiAI सोच रहा है...",
-      disclaimerTitle: "सुरक्षा चेतावनी:",
-      disclaimerBody:
-        "एआई सलाह केवल सामान्य मार्गदर्शन के लिए है। कीटनाशक, रसायन और खाद की मात्रा का उपयोग करने से पहले नजदीकी कृषि विज्ञान केंद्र (KVK) या कृषि विशेषज्ञ से पुष्टि जरूर करें।",
       inputPlaceholder: "किसी भी भाषा में फसल, मौसम, कीट के बारे में पूछें...",
       listen: "सुनें",
       stopListen: "रोकें",
@@ -323,7 +317,6 @@ export const TRANSLATIONS = {
       clear: "அழி",
       greeting: "👋 வணக்கம்! எந்த மொழியிலும் எழுதி, பேசி அல்லது பயிர் புகைப்படம் அனுப்பி கேளுங்கள்.",
       thinking: "KrishiAI சிந்திக்கிறது...",
-      disclaimerTitle: "பாதுகாப்பு குறிப்பு:",
       inputPlaceholder: "எந்த மொழியிலும் பயிர், வானிலை பற்றி கேளுங்கள்...",
       listen: "கேள்",
       stopListen: "நிறுத்து",
