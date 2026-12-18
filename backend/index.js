@@ -18,7 +18,7 @@ const MONGO_URI = process.env.MONGO_URI;
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
 app.use(helmet());
@@ -26,7 +26,8 @@ app.use(
   cors({
     origin(origin, callback) {
       // Allow requests with no Origin header (curl, server-to-server, healthchecks)
-      if (!origin || allowedOrigins.includes(origin)) {
+      const cleanOrigin = origin ? origin.replace(/\/+$/, "") : "";
+      if (!cleanOrigin || allowedOrigins.includes(cleanOrigin)) {
         return callback(null, true);
       }
       const err = new Error("Origin not allowed by CORS.");
