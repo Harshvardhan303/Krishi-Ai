@@ -175,29 +175,53 @@ function ensurePublicDnsForSrv(uri) {
   }
 }
 
+let mongoConnectPromise = null;
+let lastMongoRetryAt = 0;
+const MONGO_RETRY_COOLDOWN_MS = 15000;
+
 async function connectMongo() {
   if (!MONGO_URI) {
     console.warn("MONGO_URI is not set. Database endpoints will fail until configured.");
-    return;
+    return false;
   }
+  if (mongoose.connection.readyState === 1) return true;
+  if (mongoConnectPromise) return mongoConnectPromise;
+
+  lastMongoRetryAt = Date.now();
   ensurePublicDnsForSrv(MONGO_URI);
-  try {
-    await mongoose.connect(MONGO_URI);
-    console.log("Connected to MongoDB");
-  } catch (err) {
-    if (err && err.code === "ECONNREFUSED" && err.syscall === "querySrv") {
-      dns.setServers(["8.8.8.8", "1.1.1.1"]);
-      try {
-        await mongoose.connect(MONGO_URI);
-        console.log("Connected to MongoDB");
-        return;
-      } catch (retryErr) {
-        console.error("MongoDB connection error:", retryErr && retryErr.message ? retryErr.message : "unknown");
-        return;
+
+  mongoConnectPromise = (async () => {
+    try {
+      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+      console.log("Connected to MongoDB");
+      return true;
+    } catch (err) {
+      if (err && err.code === "ECONNREFUSED" && err.syscall === "querySrv") {
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+        try {
+          await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+          console.log("Connected to MongoDB");
+          return true;
+        } catch (retryErr) {
+          console.error("MongoDB connection error:", retryErr && retryErr.message ? retryErr.message : "unknown");
+          return false;
+        }
       }
+      console.error("MongoDB connection error:", err && err.message ? err.message : "unknown");
+      return false;
+    } finally {
+      mongoConnectPromise = null;
     }
-    console.error("MongoDB connection error:", err && err.message ? err.message : "unknown");
-  }
+  })();
+
+  return mongoConnectPromise;
+}
+
+async function ensureDatabaseConnected() {
+  if (mongoose.connection.readyState === 1) return true;
+  if (mongoConnectPromise) return mongoConnectPromise;
+  if (Date.now() - lastMongoRetryAt < MONGO_RETRY_COOLDOWN_MS) return false;
+  return connectMongo();
 }
 
 connectMongo();
@@ -287,8 +311,9 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
-function requireDatabase(req, res, next) {
-  if (mongoose.connection.readyState !== 1) {
+async function requireDatabase(req, res, next) {
+  const connected = await ensureDatabaseConnected();
+  if (!connected) {
     return res.status(503).json({ error: "Database service is currently unavailable." });
   }
   return next();
@@ -448,7 +473,7 @@ app.post("/api/feedback", formLimiter, async (req, res) => {
     if (error) {
       return res.status(400).json({ error });
     }
-    if (mongoose.connection.readyState !== 1) {
+    if (!(await ensureDatabaseConnected())) {
       return res.status(503).json({ error: "Database service is currently unavailable." });
     }
 
@@ -483,7 +508,7 @@ app.post("/api/support", formLimiter, async (req, res) => {
     if (error) {
       return res.status(400).json({ error });
     }
-    if (mongoose.connection.readyState !== 1) {
+    if (!(await ensureDatabaseConnected())) {
       return res.status(503).json({ error: "Database service is currently unavailable." });
     }
 
