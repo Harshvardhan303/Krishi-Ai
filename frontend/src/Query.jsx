@@ -177,6 +177,7 @@ function Query() {
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
   const [imageFile, setImageFile] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [slowWake, setSlowWake] = useState(false);
@@ -515,14 +516,12 @@ function Query() {
     const previewUrl = URL.createObjectURL(file);
     objectUrlsRef.current.push(previewUrl);
     setImageFile(file);
-    setMessages((prev) => [
-      ...prev,
-      { type: "user", content: previewUrl, mode: "image", fileName: file.name },
-    ]);
+    setImagePreviewUrl(previewUrl);
     e.target.value = "";
   };
 
   const handleSubmit = async (manualQuery, mode = "text", options = {}) => {
+    if (loading) return;
     const { isRetry = false, retryErrorIndex = null } = options;
     const currentQuery = (manualQuery ?? query).trim();
     if (!currentQuery && !imageFile) {
@@ -557,12 +556,25 @@ function Query() {
       if (history.length > 0 && history[history.length - 1].role === "user" && currentQuery) {
         history.pop();
       }
-    } else if (currentQuery) {
-      setMessages((prev) => [
-        ...prev,
-        { type: "user", content: currentQuery, mode },
-      ]);
-      setQuery("");
+    } else {
+      const outgoingBubbles = [];
+      if (imageFile && imagePreviewUrl) {
+        outgoingBubbles.push({
+          type: "user",
+          content: imagePreviewUrl,
+          mode: "image",
+          fileName: imageFile.name,
+        });
+      }
+      if (currentQuery) {
+        outgoingBubbles.push({ type: "user", content: currentQuery, mode });
+      }
+      if (outgoingBubbles.length > 0) {
+        setMessages((prev) => [...prev, ...outgoingBubbles]);
+      }
+      if (currentQuery) {
+        setQuery("");
+      }
     }
 
     setLoading(true);
@@ -597,6 +609,7 @@ function Query() {
 
       setMessages((prev) => [...prev, { type: "bot", content: data.reply }]);
       setImageFile(null);
+      setImagePreviewUrl("");
     } catch (error) {
       const isTimeout = error?.name === "AbortError";
       setMessages((prev) => [
@@ -627,6 +640,7 @@ function Query() {
     stopAllAudio();
     setMessages([]);
     setImageFile(null);
+    setImagePreviewUrl("");
     setQuery("");
     setUploadNotice("");
   };
@@ -821,12 +835,24 @@ function Query() {
         {/* Staged Image Indicator */}
         {imageFile && (
           <div className="bg-green-50 border-t border-green-200 px-4 py-1.5 text-xs text-green-900 flex items-center justify-between gap-2 flex-shrink-0">
-            <span className="truncate">
-              📷 {t("query", "imageReady")} <strong>{imageFile.name}</strong>
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              {imagePreviewUrl && (
+                <img
+                  src={imagePreviewUrl}
+                  alt={imageFile.name}
+                  className="w-8 h-8 rounded object-cover border border-green-300 flex-shrink-0"
+                />
+              )}
+              <span className="truncate">
+                📷 {t("query", "imageReady")} <strong>{imageFile.name}</strong>
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => setImageFile(null)}
+              onClick={() => {
+                setImageFile(null);
+                setImagePreviewUrl("");
+              }}
               aria-label={t("query", "removeImage")}
               className="p-0.5 rounded hover:bg-green-200 text-green-900 flex-shrink-0"
             >

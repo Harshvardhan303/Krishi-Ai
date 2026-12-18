@@ -16,7 +16,7 @@ const schemes = [
   {
     name: "Pradhan Mantri Kisan MaanDhan Yojana (PM-KMY)",
     nameHi: "प्रधानमंत्री किसान मानधन योजना (पीएम-केएमवाई)",
-    link: "https://agriwelfare.gov.in/en/FarmersWelDiv",
+    link: "https://www.myscheme.gov.in/schemes/pm-kmy",
     status: "Active",
     description:
       "A contributory pension scheme for small and marginal farmers aged 18–40, offering a monthly pension of ₹3,000 after the age of 60.",
@@ -56,7 +56,7 @@ const schemes = [
   {
     name: "Rashtriya Krishi Vikas Yojana (RKVY)",
     nameHi: "राष्ट्रीय कृषि विकास योजना (आरकेवीवाई)",
-    link: "https://agriwelfare.gov.in/en/RashtriyaDiv",
+    link: "https://rkvy.da.gov.in/",
     status: "Active",
     description:
       "Launched as an umbrella scheme to ensure holistic development of agriculture and allied sectors, giving flexibility to states to plan and use funds.",
@@ -86,7 +86,7 @@ const schemes = [
   {
     name: "Soil Health Card Scheme",
     nameHi: "मृदा स्वास्थ्य कार्ड योजना",
-    link: "https://www.myscheme.gov.in/search/category/Agriculture%2CRural%20%26%20Environment",
+    link: "https://www.myscheme.gov.in/schemes/shc",
     status: "Active",
     description:
       "Provides farmers with soil health cards indicating nutrient status of soil and recommending required fertilizers/amendments.",
@@ -96,7 +96,7 @@ const schemes = [
   {
     name: "Pradhan Mantri Krishi Sinchai Yojana (PMKSY)",
     nameHi: "प्रधानमंत्री कृषि सिंचाई योजना (पीएमकेएसवाई)",
-    link: "https://agriharyana.gov.in/applyschemes",
+    link: "https://pmksy.gov.in/",
     status: "Active",
     description:
       "Aims to enhance irrigation coverage and water use efficiency via micro-irrigation and water conservation measures.",
@@ -106,7 +106,7 @@ const schemes = [
   {
     name: "National Mission on Sustainable Agriculture (NMSA)",
     nameHi: "राष्ट्रीय टिकाऊ कृषि मिशन (एनएमएसए)",
-    link: "https://agri.odisha.gov.in/sites/default/files/2022-10/SCHEMES.pdf",
+    link: "https://nmsa.dac.gov.in/",
     status: "Active",
     description:
       "A mission to promote sustainable agricultural practices, especially in rainfed areas, focusing on soil and water conservation, climate adaptation, and integrated farming.",
@@ -116,7 +116,7 @@ const schemes = [
   {
     name: "National Food Security Mission (NFSM)",
     nameHi: "राष्ट्रीय खाद्य सुरक्षा मिशन (एनएफएसएम)",
-    link: "https://agri.odisha.gov.in/sites/default/files/2022-10/SCHEMES.pdf",
+    link: "https://nfsm.gov.in/",
     status: "Active",
     description:
       "Supports the production of pulses, oilseeds, and certain crops to increase food grain production while restoring soil fertility.",
@@ -126,7 +126,7 @@ const schemes = [
   {
     name: "Paramparagat Krishi Vikas Yojana (PKVY)",
     nameHi: "परंपरागत कृषि विकास योजना (पीकेवीवाई)",
-    link: "https://www.moneycontrol.com/news/india/top-10-government-schemes-for-farmers-in-2025-13138263.html",
+    link: "https://www.myscheme.gov.in/schemes/pkvy",
     status: "Active",
     description:
       "Promotes organic farming through a cluster approach, supporting inputs, certification, training, and marketing support.",

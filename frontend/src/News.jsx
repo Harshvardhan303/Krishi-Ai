@@ -7,12 +7,27 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const AGRI_KEYWORDS = [
   "agriculture",
   "farming",
+  "farmer",
+  "farmers",
+  "kisan",
+  "kheti",
+  "mandi",
+  "msp",
+  "monsoon",
   "crops",
+  "crop",
   "pesticide",
   "fertilizer",
   "tractor",
   "harvest",
   "krishi",
+  "कृषि",
+  "किसान",
+  "फसल",
+  "खेती",
+  "मंडी",
+  "सिंचाई",
+  "खाद",
   "PM-Kisan",
   "Fasal Bima",
   "organic farming",
@@ -103,7 +118,8 @@ const News = () => {
           const text = `${item.title || ""} ${item.description || ""}`.toLowerCase();
           return AGRI_KEYWORDS.some((word) => text.includes(word.toLowerCase()));
         });
-        setNews(filtered);
+        // Backend already queries agriculture news; fall back to full API results if keyword check matches 0
+        setNews(filtered.length > 0 ? filtered : data.results);
       } else {
         setNews([]);
       }
