@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo, useCallback } from "react";
+import React, { createContext, useContext, useState, useMemo, useCallback, useEffect } from "react";
 import { SUPPORTED_LANGUAGES, TRANSLATIONS } from "../i18n/translations";
 
 const STORAGE_KEY = "krishiai_lang";
@@ -33,11 +33,25 @@ export function LanguageProvider({ children }) {
     [langCode]
   );
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = langCode;
+      document.documentElement.dir = langCode === "ur" ? "rtl" : "ltr";
+    }
+  }, [langCode]);
+
   const t = useCallback(
-    (section, key) => {
-      const localized = TRANSLATIONS[langCode]?.[section]?.[key];
-      if (localized !== undefined) return localized;
-      return TRANSLATIONS.en?.[section]?.[key] ?? key;
+    (section, key, replacements) => {
+      let text = TRANSLATIONS[langCode]?.[section]?.[key];
+      if (text === undefined) {
+        text = TRANSLATIONS.en?.[section]?.[key] ?? key;
+      }
+      if (replacements && typeof text === "string") {
+        for (const [varName, varVal] of Object.entries(replacements)) {
+          text = text.replaceAll(`{{${varName}}}`, String(varVal));
+        }
+      }
+      return text;
     },
     [langCode]
   );
