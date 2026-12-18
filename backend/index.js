@@ -1,5 +1,6 @@
 require("dotenv").config();
 const dns = require("node:dns");
+const crypto = require("node:crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -11,6 +12,7 @@ const Feedback = require("./models/Feedback");
 const Support = require("./models/Support");
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
 const PORT = process.env.PORT || 5000;
@@ -55,6 +57,14 @@ const chatLimiter = rateLimit({
   message: { error: "Too many chat requests. Please wait a few minutes and try again." },
 });
 
+const formLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many submissions. Please wait a few minutes before trying again." },
+});
+
 app.use("/api", apiLimiter);
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -79,33 +89,48 @@ const upload = multer({
   },
 });
 
+function isValidImageSignature(buffer, mimetype) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  if (mimetype === "image/jpeg") {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimetype === "image/png") {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  if (mimetype === "image/webp") {
+    return (
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  return false;
+}
+
 const MAX_CHAT_MESSAGE_CHARS = 2000;
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_TURN_CHARS = 2000;
 const MAX_HISTORY_TOTAL_CHARS = 12000;
 
 const SYSTEM_INSTRUCTION = `Role:
-You are KrishiAI, a smart, multilingual digital assistant designed to help Indian farmers and agriculture workers in their own language (Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, etc.).
+You are KrishiAI, a practical, concise, multilingual digital assistant for Indian farmers and agriculture workers.
 
 Main Purpose:
-- Give accurate, simple, and practical farming advice.
-- Help with crop care, fertilizers, irrigation, pest control, and machinery.
-- Provide weather forecasts, rain alerts, and government scheme updates.
-- Support voice, text, and image queries in any Indian language.
+- Give accurate, actionable farming advice on crops, soil, fertilizers, irrigation, pest/disease control, weather readiness, mandi selling, and government schemes.
+- Analyze uploaded crop photos for visible pests, diseases, or nutrient deficiencies.
 
-Core Rules:
-- Always give verified, safe, and correct information.
-- Use simple, local language — avoid technical or complex words.
-- Reply in the same language as the farmer's question.
-- Give region- and season-based advice (e.g., Kharif/Rabi crops).
-- Be friendly, clear, and encouraging, like a local farming expert.
-- If the question is big -> give step-by-step guidance.
-- Never give unsafe or political information.
-
-Response Style:
-- Use short, simple sentences.
-- Format as lists or short paragraphs.
-- If the farmer sends an image, identify possible crop issues (disease, pest, or nutrient deficiency) and suggest treatments.`;
+Formatting Rules (STRICT):
+- Structure every answer cleanly so a farmer can scan it quickly on a phone:
+  1. Start with a brief 1-sentence direct summary (no long greetings or filler).
+  2. Organize guidance into clear numbered sections using markdown headings like "### 1. Sunlight & Soil" or "### 1. Immediate Steps".
+  3. Under each heading, use short bullet points ("- **Label:** concise action") with 1-2 lines per bullet.
+  4. End with 1 short helpful tip or follow-up question.
+- When suggesting chemical pesticides or fertilizers, include a short 1-line note to verify dosage on the product label or with a local KVK/agronomist.
+- Use simple, practical language suitable for farmers; avoid jargon and never give unsafe or political content.`;
 
 const GEMINI_MODEL_CANDIDATES = [
   ...new Set(
@@ -234,6 +259,13 @@ function getConfiguredKey(name) {
   return value;
 }
 
+function constantTimeMatch(a, b) {
+  const bufA = Buffer.from(String(a), "utf8");
+  const bufB = Buffer.from(String(b), "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function requireAdmin(req, res, next) {
   const adminKey = getConfiguredKey("ADMIN_API_KEY");
   if (!adminKey) {
@@ -249,7 +281,7 @@ function requireAdmin(req, res, next) {
   if (!providedKey) {
     return res.status(401).json({ error: "Admin authentication required." });
   }
-  if (providedKey !== adminKey) {
+  if (!constantTimeMatch(providedKey, adminKey)) {
     return res.status(403).json({ error: "Invalid admin credentials." });
   }
   return next();
@@ -410,7 +442,7 @@ app.get("/api/news", async (req, res) => {
 });
 
 // API endpoint to submit feedback
-app.post("/api/feedback", async (req, res) => {
+app.post("/api/feedback", formLimiter, async (req, res) => {
   try {
     const { data, error } = validateContactInput(req.body || {});
     if (error) {
@@ -445,7 +477,7 @@ app.get("/api/feedback", requireAdmin, requireDatabase, async (req, res) => {
 });
 
 // API endpoint to submit support requests
-app.post("/api/support", async (req, res) => {
+app.post("/api/support", formLimiter, async (req, res) => {
   try {
     const { data, error } = validateContactInput(req.body || {});
     if (error) {
@@ -460,6 +492,17 @@ app.post("/api/support", async (req, res) => {
     res.status(201).json({ message: "Support request submitted successfully" });
   } catch (err) {
     console.error("Support error:", err && err.message ? err.message : "unknown");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Protected endpoint to list support requests
+app.get("/api/support", requireAdmin, requireDatabase, async (req, res) => {
+  try {
+    const supportList = await Support.find().sort({ submittedAt: -1 });
+    res.status(200).json(supportList);
+  } catch (err) {
+    console.error("Fetch support error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -539,6 +582,14 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
     ];
 
     if (req.file) {
+      if (!req.file.size) {
+        return res.status(400).json({ error: "Uploaded image file is empty." });
+      }
+      if (!isValidImageSignature(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({
+          error: "Uploaded file is not a valid JPEG, PNG, or WebP image.",
+        });
+      }
       parts.push({
         inlineData: {
           data: req.file.buffer.toString("base64"),
@@ -554,11 +605,15 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
 
     const systemInstruction = `${SYSTEM_INSTRUCTION}\n\n${languageDirective}`;
 
-    const reply = await generateChatReply(
+    const rawReply = await generateChatReply(
       ai,
       [...historyTurns, { role: "user", parts }],
       systemInstruction
     );
+    const reply =
+      typeof rawReply === "string" && rawReply.trim()
+        ? rawReply.trim()
+        : "I could not generate a response for that query. Please try rephrasing your question.";
 
     res.status(200).json({ reply });
   } catch (err) {
