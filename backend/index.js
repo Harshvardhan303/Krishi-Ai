@@ -182,23 +182,43 @@ const GEMINI_MODEL_CANDIDATES = [
 
 async function generateChatReply(ai, contents, systemInstruction) {
   let lastErr;
-  for (const model of GEMINI_MODEL_CANDIDATES) {
-    try {
-      const result = await ai.models.generateContent({
-        model,
-        contents,
-        config: { systemInstruction },
-      });
-      return result.text;
-    } catch (err) {
-      lastErr = err;
-      const status = err && err.status;
-      if (status !== 404 && status !== 503) {
-        throw err;
+
+  const tryCandidates = async () => {
+    for (const model of GEMINI_MODEL_CANDIDATES) {
+      try {
+        const result = await ai.models.generateContent({
+          model,
+          contents,
+          config: { systemInstruction },
+        });
+        const text = typeof result?.text === "string" ? result.text.trim() : "";
+        if (text) {
+          return text;
+        }
+        lastErr = Object.assign(new Error("Empty model response"), { status: 503 });
+      } catch (err) {
+        lastErr = err;
+        const status = err && err.status;
+        if (status === 400 || status === 401 || status === 403) {
+          throw err;
+        }
       }
     }
+    return null;
+  };
+
+  const firstAttempt = await tryCandidates();
+  if (firstAttempt) return firstAttempt;
+
+  // Brief backoff retry on transient capacity/rate-limit spikes (429 / 503)
+  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504]);
+  if (lastErr && (!lastErr.status || retryableStatuses.has(lastErr.status))) {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    const secondAttempt = await tryCandidates();
+    if (secondAttempt) return secondAttempt;
   }
-  throw lastErr;
+
+  throw lastErr || Object.assign(new Error("No AI response available"), { status: 503 });
 }
 
 function ensurePublicDnsForSrv(uri) {
@@ -697,20 +717,37 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
 
     const systemInstruction = `${SYSTEM_INSTRUCTION}\n\n${languageDirective}`;
 
-    const rawReply = await generateChatReply(
+    const reply = await generateChatReply(
       ai,
       [...historyTurns, { role: "user", parts }],
       systemInstruction
     );
-    const reply =
-      typeof rawReply === "string" && rawReply.trim()
-        ? rawReply.trim()
-        : "I could not generate a response for that query. Please try rephrasing your question.";
 
     res.status(200).json({ reply });
   } catch (err) {
-    console.error("Gemini error:", err && err.message ? err.message : "unknown");
-    res.status(500).json({ error: "Error processing your query. Please try again." });
+    const upstreamStatus = err && err.status;
+    console.error(
+      "Gemini error:",
+      upstreamStatus ? `status=${upstreamStatus}` : "",
+      err && err.message ? err.message : "unknown"
+    );
+
+    if (upstreamStatus === 429) {
+      return res.status(429).json({
+        error: "KrishiAI is busy right now due to high demand. Please wait a few seconds and try again.",
+        retryable: true,
+      });
+    }
+    if (upstreamStatus === 408 || upstreamStatus === 502 || upstreamStatus === 503 || upstreamStatus === 504) {
+      return res.status(503).json({
+        error: "AI service is temporarily unavailable. Please tap Retry in a moment.",
+        retryable: true,
+      });
+    }
+    res.status(500).json({
+      error: "Error processing your query. Please try again.",
+      retryable: true,
+    });
   }
 });
 
