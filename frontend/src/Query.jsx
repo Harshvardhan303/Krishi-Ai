@@ -522,7 +522,8 @@ function Query() {
     e.target.value = "";
   };
 
-  const handleSubmit = async (manualQuery, mode = "text") => {
+  const handleSubmit = async (manualQuery, mode = "text", options = {}) => {
+    const { isRetry = false, retryErrorIndex = null } = options;
     const currentQuery = (manualQuery ?? query).trim();
     if (!currentQuery && !imageFile) {
       setUploadNotice(t("query", "missingQuestion"));
@@ -534,14 +535,29 @@ function Query() {
     }
     setUploadNotice("");
 
-    const history = messages
-      .filter((msg) => msg.mode !== "image" && typeof msg.content === "string")
+    const cleanMessages =
+      retryErrorIndex !== null
+        ? messages.filter((_, idx) => idx !== retryErrorIndex)
+        : messages;
+
+    const history = cleanMessages
+      .filter((msg) => !msg.isError && msg.mode !== "image" && typeof msg.content === "string")
       .map((msg) => ({
         role: msg.type === "user" ? "user" : "model",
         text: msg.content,
       }));
 
-    if (currentQuery) {
+    if (isRetry) {
+      // Remove the failed error bubble (and avoid duplicating the user's message bubble on retry)
+      if (retryErrorIndex !== null) {
+        setMessages((prev) => prev.filter((_, idx) => idx !== retryErrorIndex));
+      }
+      // If user retried after a failed turn, exclude that latest user message from history
+      // since it is already being sent as the current `message`
+      if (history.length > 0 && history[history.length - 1].role === "user" && currentQuery) {
+        history.pop();
+      }
+    } else if (currentQuery) {
       setMessages((prev) => [
         ...prev,
         { type: "user", content: currentQuery, mode },
@@ -587,6 +603,9 @@ function Query() {
         ...prev,
         {
           type: "bot",
+          isError: true,
+          retryQuery: currentQuery,
+          retryMode: mode,
           content: isTimeout
             ? t("query", "chatError")
             : error.message || t("query", "chatError"),
@@ -720,6 +739,8 @@ function Query() {
               className={`px-4 py-3 rounded-2xl shadow-sm ${
                 msg.type === "user"
                   ? "self-end max-w-[85%] sm:max-w-md bg-green-100 text-gray-900"
+                  : msg.isError
+                  ? "self-start max-w-[92%] sm:max-w-[85%] bg-red-50 border border-red-200 text-red-900"
                   : "self-start max-w-[92%] sm:max-w-[85%] bg-white border border-gray-200 text-gray-800"
               }`}
             >
@@ -729,6 +750,27 @@ function Query() {
                   alt={msg.fileName || "Uploaded crop"}
                   className="max-w-[200px] rounded-lg shadow-sm"
                 />
+              ) : msg.isError ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-red-800 break-words">
+                    {msg.content}
+                  </p>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() =>
+                        handleSubmit(msg.retryQuery || "", msg.retryMode || "text", {
+                          isRetry: true,
+                          retryErrorIndex: index,
+                        })
+                      }
+                      className="px-3 py-1 text-xs font-semibold rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                    >
+                      {t("weather", "retry")}
+                    </button>
+                  </div>
+                </div>
               ) : msg.type === "bot" ? (
                 <>
                   <FormattedMessage content={msg.content} />
