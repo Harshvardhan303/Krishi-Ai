@@ -175,12 +175,40 @@ const GEMINI_MODEL_CANDIDATES = [
       process.env.GEMINI_MODEL,
       "gemini-3.5-flash-lite",
       "gemini-3.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash",
       "gemini-flash-latest",
     ].filter(Boolean)
   ),
 ];
 
 const RETRYABLE_AI_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+const MODEL_COOLDOWN_MS = 45 * 1000;
+const RETRY_BACKOFF_MS = [1000, 2200];
+const modelCooldownUntil = new Map();
+
+function markModelCoolingDown(model, err) {
+  const status = err && err.status;
+  if (status === 429 || status === 503 || status === 500 || status === 502 || status === 504) {
+    modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
+  }
+}
+
+function getOrderedModelCandidates() {
+  const now = Date.now();
+  const healthy = [];
+  const cooling = [];
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    const until = modelCooldownUntil.get(model) || 0;
+    if (until > now) {
+      cooling.push(model);
+    } else {
+      modelCooldownUntil.delete(model);
+      healthy.push(model);
+    }
+  }
+  return [...healthy, ...cooling];
+}
 
 function buildModelConfig(model, systemInstruction) {
   const config = {
@@ -195,14 +223,16 @@ function buildModelConfig(model, systemInstruction) {
 
 function isAbortFallbackError(err) {
   const status = err && err.status;
-  return status === 400 || status === 401 || status === 403;
+  return status === 401 || status === 403;
 }
 
 async function generateChatReply(ai, contents, systemInstruction) {
   let lastErr;
 
   const tryCandidates = async () => {
-    for (const model of GEMINI_MODEL_CANDIDATES) {
+    const orderedModels = getOrderedModelCandidates();
+    for (let i = 0; i < orderedModels.length; i++) {
+      const model = orderedModels[i];
       try {
         const result = await ai.models.generateContent({
           model,
@@ -211,13 +241,21 @@ async function generateChatReply(ai, contents, systemInstruction) {
         });
         const text = typeof result?.text === "string" ? result.text.trim() : "";
         if (text) {
+          modelCooldownUntil.delete(model);
           return text;
         }
         lastErr = Object.assign(new Error("Empty model response"), { status: 503 });
+        markModelCoolingDown(model, lastErr);
       } catch (err) {
         lastErr = err;
         if (isAbortFallbackError(err)) {
           throw err;
+        }
+        markModelCoolingDown(model, err);
+        if (i < orderedModels.length - 1) {
+          console.warn(
+            `Gemini model ${model} failed (status=${err?.status || "unknown"}), switching to ${orderedModels[i + 1]}`
+          );
         }
       }
     }
@@ -227,50 +265,91 @@ async function generateChatReply(ai, contents, systemInstruction) {
   const firstAttempt = await tryCandidates();
   if (firstAttempt) return firstAttempt;
 
-  // Brief backoff retry on transient capacity/rate-limit spikes (429 / 503)
-  if (lastErr && (!lastErr.status || RETRYABLE_AI_STATUSES.has(lastErr.status))) {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    const secondAttempt = await tryCandidates();
-    if (secondAttempt) return secondAttempt;
+  // Backoff retries on transient capacity/rate-limit spikes (429 / 503)
+  for (const delayMs of RETRY_BACKOFF_MS) {
+    if (lastErr && lastErr.status && !RETRYABLE_AI_STATUSES.has(lastErr.status)) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    const retryAttempt = await tryCandidates();
+    if (retryAttempt) return retryAttempt;
   }
 
   throw lastErr || Object.assign(new Error("No AI response available"), { status: 503 });
 }
 
-async function streamChatReply(ai, contents, systemInstruction, onFirstChunk, onDelta) {
+async function streamChatReply(
+  ai,
+  contents,
+  systemInstruction,
+  onFirstChunk,
+  onDelta,
+  isClientClosed
+) {
   let lastErr;
 
-  for (const model of GEMINI_MODEL_CANDIDATES) {
-    let emittedAny = false;
-    try {
-      const stream = await ai.models.generateContentStream({
-        model,
-        contents,
-        config: buildModelConfig(model, systemInstruction),
-      });
-      for await (const chunk of stream) {
-        const text = typeof chunk?.text === "string" ? chunk.text : "";
-        if (!text) continue;
-        if (!emittedAny) {
-          emittedAny = true;
-          onFirstChunk();
+  const tryCandidates = async () => {
+    const orderedModels = getOrderedModelCandidates();
+    for (let i = 0; i < orderedModels.length; i++) {
+      const model = orderedModels[i];
+      if (isClientClosed?.()) return true;
+      let emittedAny = false;
+      try {
+        const stream = await ai.models.generateContentStream({
+          model,
+          contents,
+          config: buildModelConfig(model, systemInstruction),
+        });
+        for await (const chunk of stream) {
+          if (isClientClosed?.()) {
+            return true;
+          }
+          const text = typeof chunk?.text === "string" ? chunk.text : "";
+          if (!text) continue;
+          if (!emittedAny && !text.trim()) continue;
+          if (!emittedAny) {
+            emittedAny = true;
+            modelCooldownUntil.delete(model);
+            onFirstChunk();
+          }
+          onDelta(text);
         }
-        onDelta(text);
-      }
-      if (emittedAny) {
-        return;
-      }
-      lastErr = Object.assign(new Error("Empty model stream"), { status: 503 });
-    } catch (err) {
-      lastErr = err;
-      if (emittedAny) {
-        // Stream already committed HTTP 200; signal partial interruption cleanly to caller
-        throw Object.assign(err, { streamCommitted: true });
-      }
-      if (isAbortFallbackError(err)) {
-        throw err;
+        if (emittedAny) {
+          return true;
+        }
+        lastErr = Object.assign(new Error("Empty model stream"), { status: 503 });
+        markModelCoolingDown(model, lastErr);
+      } catch (err) {
+        lastErr = err;
+        if (emittedAny) {
+          // Stream already committed HTTP 200; signal partial interruption cleanly to caller
+          throw Object.assign(err, { streamCommitted: true });
+        }
+        if (isAbortFallbackError(err)) {
+          throw err;
+        }
+        markModelCoolingDown(model, err);
+        if (i < orderedModels.length - 1) {
+          console.warn(
+            `Gemini stream ${model} failed (status=${err?.status || "unknown"}), switching to ${orderedModels[i + 1]}`
+          );
+        }
       }
     }
+    return false;
+  };
+
+  if (await tryCandidates()) return;
+
+  // Backoff retries on transient capacity/rate-limit spikes (429 / 503) before headers are committed
+  for (const delayMs of RETRY_BACKOFF_MS) {
+    if (isClientClosed?.()) return;
+    if (lastErr && lastErr.status && !RETRYABLE_AI_STATUSES.has(lastErr.status)) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (isClientClosed?.()) return;
+    if (await tryCandidates()) return;
   }
 
   throw lastErr || Object.assign(new Error("No AI response available"), { status: 503 });
@@ -775,13 +854,20 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
 
     if (req.query.stream === "1") {
       let headersSent = false;
+      let clientClosed = false;
+      res.on("close", () => {
+        if (!res.writableEnded) {
+          clientClosed = true;
+        }
+      });
+
       await streamChatReply(
         ai,
         contents,
         systemInstruction,
         () => {
           headersSent = true;
-          if (!res.writableEnded) {
+          if (!clientClosed && !res.writableEnded) {
             res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
             res.setHeader("Cache-Control", "no-cache, no-transform");
             res.setHeader("X-Accel-Buffering", "no");
@@ -790,11 +876,15 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
           }
         },
         (textChunk) => {
-          if (!res.writableEnded) {
+          if (!clientClosed && !res.writableEnded) {
             res.write(`${JSON.stringify({ type: "delta", text: textChunk })}\n`);
           }
-        }
+        },
+        () => clientClosed || res.writableEnded || res.destroyed
       );
+      if (clientClosed) {
+        return;
+      }
       if (headersSent && !res.writableEnded) {
         res.write(`${JSON.stringify({ type: "done" })}\n`);
         return res.end();
