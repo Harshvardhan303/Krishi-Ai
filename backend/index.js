@@ -161,10 +161,10 @@ Main Purpose:
 - Analyze uploaded crop photos for visible pests, diseases, or nutrient deficiencies.
 
 Formatting Rules (STRICT):
-- Structure every answer cleanly so a farmer can scan it quickly on a phone:
+- Structure every answer cleanly so a farmer can scan it quickly on a phone (~150-220 words total unless asked for full details):
   1. Start with a brief 1-sentence direct summary (no long greetings or filler).
-  2. Organize guidance into clear numbered sections using markdown headings like "### 1. Sunlight & Soil" or "### 1. Immediate Steps" (translated into the active response language).
-  3. Under each heading, use short bullet points ("- **Label:** concise action") with 1-2 lines per bullet.
+  2. Organize guidance into 3 concise numbered sections using markdown headings like "### 1. Soil & Prep" or "### 1. Immediate Steps" (translated into the active response language).
+  3. Under each heading, use 2-3 short bullet points ("- **Label:** concise action") with 1 short line per bullet.
   4. End with 1 short helpful tip or follow-up question.
 - When suggesting chemical pesticides or fertilizers, include a short 1-line note in the target response language to verify dosage on the product label or with a local KVK/agronomist.
 - Use simple, practical everyday wording in the target language; translate all headings, labels, and notes naturally without mixing untranslated English headings into non-English answers.`;
@@ -180,6 +180,24 @@ const GEMINI_MODEL_CANDIDATES = [
   ),
 ];
 
+const RETRYABLE_AI_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+function buildModelConfig(model, systemInstruction) {
+  const config = {
+    systemInstruction,
+    maxOutputTokens: 1200,
+  };
+  if (model.startsWith("gemini-3.5")) {
+    config.thinkingConfig = { thinkingLevel: "MINIMAL" };
+  }
+  return config;
+}
+
+function isAbortFallbackError(err) {
+  const status = err && err.status;
+  return status === 400 || status === 401 || status === 403;
+}
+
 async function generateChatReply(ai, contents, systemInstruction) {
   let lastErr;
 
@@ -189,7 +207,7 @@ async function generateChatReply(ai, contents, systemInstruction) {
         const result = await ai.models.generateContent({
           model,
           contents,
-          config: { systemInstruction },
+          config: buildModelConfig(model, systemInstruction),
         });
         const text = typeof result?.text === "string" ? result.text.trim() : "";
         if (text) {
@@ -198,8 +216,7 @@ async function generateChatReply(ai, contents, systemInstruction) {
         lastErr = Object.assign(new Error("Empty model response"), { status: 503 });
       } catch (err) {
         lastErr = err;
-        const status = err && err.status;
-        if (status === 400 || status === 401 || status === 403) {
+        if (isAbortFallbackError(err)) {
           throw err;
         }
       }
@@ -211,11 +228,49 @@ async function generateChatReply(ai, contents, systemInstruction) {
   if (firstAttempt) return firstAttempt;
 
   // Brief backoff retry on transient capacity/rate-limit spikes (429 / 503)
-  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504]);
-  if (lastErr && (!lastErr.status || retryableStatuses.has(lastErr.status))) {
+  if (lastErr && (!lastErr.status || RETRYABLE_AI_STATUSES.has(lastErr.status))) {
     await new Promise((resolve) => setTimeout(resolve, 800));
     const secondAttempt = await tryCandidates();
     if (secondAttempt) return secondAttempt;
+  }
+
+  throw lastErr || Object.assign(new Error("No AI response available"), { status: 503 });
+}
+
+async function streamChatReply(ai, contents, systemInstruction, onFirstChunk, onDelta) {
+  let lastErr;
+
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    let emittedAny = false;
+    try {
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: buildModelConfig(model, systemInstruction),
+      });
+      for await (const chunk of stream) {
+        const text = typeof chunk?.text === "string" ? chunk.text : "";
+        if (!text) continue;
+        if (!emittedAny) {
+          emittedAny = true;
+          onFirstChunk();
+        }
+        onDelta(text);
+      }
+      if (emittedAny) {
+        return;
+      }
+      lastErr = Object.assign(new Error("Empty model stream"), { status: 503 });
+    } catch (err) {
+      lastErr = err;
+      if (emittedAny) {
+        // Stream already committed HTTP 200; signal partial interruption cleanly to caller
+        throw Object.assign(err, { streamCommitted: true });
+      }
+      if (isAbortFallbackError(err)) {
+        throw err;
+      }
+    }
   }
 
   throw lastErr || Object.assign(new Error("No AI response available"), { status: 503 });
@@ -716,12 +771,33 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
         : `Language Rule: You MUST write your ENTIRE response (including every heading, bullet label, measurement/unit where natural, and the closing tip/note) strictly in ${language}, regardless of what language the farmer used or what language earlier conversation turns used. Use simple, natural ${language} suitable for farmers.`;
 
     const systemInstruction = `${SYSTEM_INSTRUCTION}\n\n${languageDirective}`;
+    const contents = [...historyTurns, { role: "user", parts }];
 
-    const reply = await generateChatReply(
-      ai,
-      [...historyTurns, { role: "user", parts }],
-      systemInstruction
-    );
+    if (req.query.stream === "1") {
+      let headersSent = false;
+      await streamChatReply(
+        ai,
+        contents,
+        systemInstruction,
+        () => {
+          headersSent = true;
+          res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache, no-transform");
+          res.setHeader("X-Accel-Buffering", "no");
+          res.status(200);
+          res.flushHeaders?.();
+        },
+        (textChunk) => {
+          res.write(`${JSON.stringify({ type: "delta", text: textChunk })}\n`);
+        }
+      );
+      if (headersSent) {
+        res.write(`${JSON.stringify({ type: "done" })}\n`);
+        return res.end();
+      }
+    }
+
+    const reply = await generateChatReply(ai, contents, systemInstruction);
 
     res.status(200).json({ reply });
   } catch (err) {
@@ -731,6 +807,16 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
       upstreamStatus ? `status=${upstreamStatus}` : "",
       err && err.message ? err.message : "unknown"
     );
+
+    if (err && err.streamCommitted && !res.writableEnded) {
+      res.write(
+        `${JSON.stringify({
+          type: "error",
+          error: "Response stream was interrupted. Please tap Retry.",
+        })}\n`
+      );
+      return res.end();
+    }
 
     if (upstreamStatus === 429) {
       return res.status(429).json({
