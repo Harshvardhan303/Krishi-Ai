@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { IoCloudUpload, IoSend, IoVolumeHigh, IoStopCircle, IoClose } from "react-icons/io5";
 import { FaMicrophone } from "react-icons/fa";
 import { useLanguage } from "./context/LanguageContext";
@@ -10,6 +10,166 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_MESSAGE_CHARS = 2000;
+const MAX_SERVER_TTS_CHARS = 850;
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+const SCRIPT_LANGUAGE_DETECTORS = [
+  { regex: /[\u0B80-\u0BFF]/g, speechLang: "ta-IN" }, // Tamil
+  { regex: /[\u0C00-\u0C7F]/g, speechLang: "te-IN" }, // Telugu
+  { regex: /[\u0C80-\u0CFF]/g, speechLang: "kn-IN" }, // Kannada
+  { regex: /[\u0A80-\u0AFF]/g, speechLang: "gu-IN" }, // Gujarati
+  { regex: /[\u0980-\u09FF]/g, speechLang: "bn-IN" }, // Bengali
+  { regex: /[\u0A00-\u0A7F]/g, speechLang: "pa-IN" }, // Punjabi
+  { regex: /[\u0D00-\u0D7F]/g, speechLang: "ml-IN" }, // Malayalam
+  { regex: /[\u0B00-\u0B7F]/g, speechLang: "or-IN" }, // Odia
+  { regex: /[\u0600-\u06FF]/g, speechLang: "ur-IN" }, // Urdu
+];
+
+const CUSTOM_SPEECH_MAP = {
+  hindi: "hi-IN",
+  hinglish: "hi-IN",
+  bhojpuri: "hi-IN",
+  haryanvi: "hi-IN",
+  marwadi: "hi-IN",
+  nepali: "ne-NP",
+  marathi: "mr-IN",
+  tamil: "ta-IN",
+  telugu: "te-IN",
+  kannada: "kn-IN",
+  gujarati: "gu-IN",
+  bengali: "bn-IN",
+  bangla: "bn-IN",
+  punjabi: "pa-IN",
+  malayalam: "ml-IN",
+  odia: "or-IN",
+  oriya: "or-IN",
+  urdu: "ur-IN",
+  english: "en-IN",
+  assamese: "as-IN",
+  spanish: "es-ES",
+  french: "fr-FR",
+};
+
+const LANG_NAME_HINTS = {
+  hi: ["hindi", "हिन्दी", "हिंदी", "kalpana", "hemant", "madhur", "swara", "lekha"],
+  ta: ["tamil", "தமிழ்", "valluvar", "pallavi"],
+  te: ["telugu", "తెలుగు", "chitra", "mohan", "shruti"],
+  kn: ["kannada", "ಕನ್ನಡ", "gagan", "sapna"],
+  mr: ["marathi", "मराठी", "aarohi", "manohar"],
+  gu: ["gujarati", "ગુજરાતી", "dhwani", "niranjan"],
+  bn: ["bengali", "bangla", "বাংলা", "tanishaa", "bashkar"],
+  pa: ["punjabi", "ਪੰਜਾਬੀ"],
+  ml: ["malayalam", "മലയാളം", "midhun", "sobhana"],
+  or: ["odia", "oriya", "ଓଡ଼ିଆ"],
+  ur: ["urdu", "اردو", "asad", "uzma", "gul", "salman"],
+  en: ["english", "heera", "ravi", "neerja", "prabhat", "samantha", "david", "zira"],
+};
+
+function detectSpeechLangFromText(text, fallbackSpeechCode) {
+  if (!text) return fallbackSpeechCode || "en-IN";
+
+  const devanagariMatches = text.match(/[\u0900-\u097F]/g);
+  if (devanagariMatches && devanagariMatches.length >= 2) {
+    if (fallbackSpeechCode === "mr-IN" || fallbackSpeechCode === "ne-NP") {
+      return fallbackSpeechCode;
+    }
+    return "hi-IN";
+  }
+
+  for (const detector of SCRIPT_LANGUAGE_DETECTORS) {
+    const matches = text.match(detector.regex);
+    if (matches && matches.length >= 2) {
+      return detector.speechLang;
+    }
+  }
+
+  return fallbackSpeechCode || "en-IN";
+}
+
+function pickBestVoice(voices, targetLang) {
+  if (!Array.isArray(voices) || voices.length === 0 || !targetLang) return null;
+
+  const normalizedTarget = targetLang.replace("_", "-").toLowerCase();
+  const prefix = normalizedTarget.split("-")[0];
+  const hints = LANG_NAME_HINTS[prefix] || [];
+
+  const candidates = voices.filter((voice) => {
+    const vLang = String(voice.lang || "").replace("_", "-").toLowerCase();
+    const vName = String(voice.name || "").toLowerCase();
+    if (vLang === normalizedTarget || vLang.startsWith(`${prefix}-`) || vLang === prefix) {
+      return true;
+    }
+    return hints.some((hint) => vName.includes(hint));
+  });
+
+  if (candidates.length === 0) return null;
+
+  const scoreVoice = (voice) => {
+    const vLang = String(voice.lang || "").replace("_", "-").toLowerCase();
+    const vName = String(voice.name || "").toLowerCase();
+    let score = 0;
+    if (vLang === normalizedTarget) score += 40;
+    else if (vLang.startsWith(`${prefix}-`) || vLang === prefix) score += 20;
+    if (vName.includes("google") || vName.includes("natural") || vName.includes("online")) {
+      score += 15;
+    }
+    if (vName.includes("siri") || vName.includes("enhanced") || vName.includes("lekha")) {
+      score += 10;
+    }
+    if (!voice.localService) score += 3;
+    return score;
+  };
+
+  candidates.sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  return candidates[0];
+}
+
+function splitIntoSpeechChunks(text, maxLen = 180) {
+  if (!text) return [];
+  const sentences = text
+    .split(/(?<=[।.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const chunks = [];
+  let current = "";
+
+  for (const sentence of sentences) {
+    if (sentence.length <= maxLen) {
+      if (current && current.length + sentence.length + 1 > maxLen) {
+        chunks.push(current.trim());
+        current = sentence;
+      } else {
+        current = current ? `${current} ${sentence}` : sentence;
+      }
+      continue;
+    }
+
+    if (current) {
+      chunks.push(current.trim());
+      current = "";
+    }
+    const words = sentence.split(/\s+/);
+    for (const word of words) {
+      if (current && current.length + word.length + 1 > maxLen) {
+        chunks.push(current.trim());
+        current = word;
+      } else {
+        current = current ? `${current} ${word}` : word;
+      }
+    }
+  }
+  if (current) chunks.push(current.trim());
+  return chunks.length > 0 ? chunks : [text.slice(0, maxLen)];
+}
+
+function truncateAtBoundary(text, maxChars) {
+  if (!text || text.length <= maxChars) return text;
+  const slice = text.slice(0, maxChars);
+  const lastBreak = Math.max(slice.lastIndexOf("।"), slice.lastIndexOf("."), slice.lastIndexOf(" "));
+  return (lastBreak > maxChars * 0.5 ? slice.slice(0, lastBreak + 1) : slice).trim();
+}
 
 function Query() {
   const { currentLanguage, languages, t } = useLanguage();
@@ -19,33 +179,79 @@ function Query() {
   const [imageFile, setImageFile] = useState(null);
   const [uploadNotice, setUploadNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [slowWake, setSlowWake] = useState(false);
   const [recording, setRecording] = useState(false);
 
   const [voiceLang, setVoiceLang] = useState(currentLanguage.speechLang);
   const [replyLangMode, setReplyLangMode] = useState(currentLanguage.code);
   const [customReplyLang, setCustomReplyLang] = useState("");
   const [replyOverride, setReplyOverride] = useState(false);
+  const [voiceOverride, setVoiceOverride] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState(null);
+  const [audioLoadingIndex, setAudioLoadingIndex] = useState(null);
 
   const recognitionRef = useRef(null);
   const objectUrlsRef = useRef([]);
+  const ttsCacheRef = useRef(new Map());
+  const ttsAbortRef = useRef(null);
+  const audioRef = useRef(null);
+  const voicesRef = useRef([]);
+  const speechSessionRef = useRef(0);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
+    setReplyOverride(false);
+    setVoiceOverride(false);
     setVoiceLang(currentLanguage.speechLang);
-    if (!replyOverride) {
-      setReplyLangMode(currentLanguage.code);
-    }
-  }, [currentLanguage, replyOverride]);
+    setReplyLangMode(currentLanguage.code);
+  }, [currentLanguage]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const syncVoices = () => {
+      try {
+        voicesRef.current = window.speechSynthesis.getVoices() || [];
+      } catch {
+        voicesRef.current = [];
+      }
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", syncVoices);
+    };
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  const stopAllAudio = useCallback(() => {
+    speechSessionRef.current += 1;
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setSpeakingIndex(null);
+    setAudioLoadingIndex(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       objectUrlsRef.current = [];
+      ttsCacheRef.current.forEach((url) => URL.revokeObjectURL(url));
+      ttsCacheRef.current.clear();
+      stopAllAudio();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -53,11 +259,8 @@ function Query() {
           // ignore cleanup stop errors
         }
       }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
     };
-  }, []);
+  }, [stopAllAudio]);
 
   const resolvedReplyLanguage = (() => {
     if (replyLangMode === "auto") return "auto";
@@ -65,43 +268,198 @@ function Query() {
       return customReplyLang.trim() || "auto";
     }
     const matched = languages.find((l) => l.code === replyLangMode);
-    return matched ? matched.label : currentLanguage.label;
+    return matched ? matched.geminiName || matched.label : currentLanguage.geminiName;
   })();
 
   const resolvedSpeechCode = (() => {
+    if (replyLangMode === "custom") {
+      const normalizedCustom = customReplyLang.trim().toLowerCase();
+      if (CUSTOM_SPEECH_MAP[normalizedCustom]) {
+        return CUSTOM_SPEECH_MAP[normalizedCustom];
+      }
+    }
     const matched = languages.find((l) => l.code === replyLangMode);
     return matched ? matched.speechLang : voiceLang;
   })();
 
-  const handleSpeak = (text, index) => {
-    if (!("speechSynthesis" in window)) {
-      setUploadNotice("Text-to-speech is not supported in this browser.");
-      return;
+  const handleReplyLangChange = (nextMode) => {
+    setReplyOverride(true);
+    setReplyLangMode(nextMode);
+    if (!voiceOverride) {
+      const matched = languages.find((l) => l.code === nextMode);
+      if (matched) {
+        setVoiceLang(matched.speechLang);
+      }
     }
-    window.speechSynthesis.cancel();
-    if (speakingIndex === index) {
+  };
+
+  const playServerTtsAudio = async (cleanText, targetSpeechLang, index, sessionId, audioEl) => {
+    setAudioLoadingIndex(index);
+    setUploadNotice("");
+
+    try {
+      let wavUrl = ttsCacheRef.current.get(cleanText);
+      if (!wavUrl) {
+        const controller = new AbortController();
+        ttsAbortRef.current = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+        try {
+          const payloadText = truncateAtBoundary(cleanText, MAX_SERVER_TTS_CHARS);
+          const response = await fetch(`${API_BASE_URL}/api/tts`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: payloadText,
+              language: targetSpeechLang,
+            }),
+            signal: controller.signal,
+          });
+          if (!response.ok) {
+            throw new Error("Server audio unavailable");
+          }
+          const blob = await response.blob();
+          wavUrl = URL.createObjectURL(blob);
+          ttsCacheRef.current.set(cleanText, wavUrl);
+        } finally {
+          clearTimeout(timeoutId);
+          ttsAbortRef.current = null;
+        }
+      }
+
+      if (speechSessionRef.current !== sessionId) return;
+
+      audioEl.muted = false;
+      audioEl.src = wavUrl;
+      audioEl.onended = () => {
+        if (speechSessionRef.current === sessionId) {
+          setSpeakingIndex(null);
+        }
+      };
+      audioEl.onerror = () => {
+        if (speechSessionRef.current === sessionId) {
+          setSpeakingIndex(null);
+          setUploadNotice(t("query", "noVoiceInstalled"));
+        }
+      };
+
+      setAudioLoadingIndex(null);
+      setSpeakingIndex(index);
+      await audioEl.play();
+    } catch (err) {
+      if (err?.name === "AbortError" || speechSessionRef.current !== sessionId) return;
+      setAudioLoadingIndex(null);
       setSpeakingIndex(null);
+      setUploadNotice(t("query", "noVoiceInstalled"));
+    }
+  };
+
+  const handleSpeak = (text, index) => {
+    const isStoppingCurrent = speakingIndex === index || audioLoadingIndex === index;
+    stopAllAudio();
+    if (isStoppingCurrent) {
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(stripMarkdown(text));
-    utterance.lang = resolvedSpeechCode || "en-IN";
-    utterance.onend = () => setSpeakingIndex(null);
-    utterance.onerror = () => setSpeakingIndex(null);
-    setSpeakingIndex(index);
-    window.speechSynthesis.speak(utterance);
+    const cleanText = stripMarkdown(text);
+    if (!cleanText) return;
+
+    const sessionId = speechSessionRef.current;
+    const targetSpeechLang = detectSpeechLangFromText(cleanText, resolvedSpeechCode);
+
+    // Pre-unlock an Audio instance synchronously inside the user gesture for iOS Safari fallback
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+      audioRef.current.playsInline = true;
+    }
+    const audioEl = audioRef.current;
+
+    const hasSpeechApi =
+      typeof window !== "undefined" && "speechSynthesis" in window;
+    const availableVoices = hasSpeechApi
+      ? window.speechSynthesis.getVoices() || voicesRef.current
+      : [];
+    if (availableVoices.length > 0) {
+      voicesRef.current = availableVoices;
+    }
+
+    const matchedVoice = pickBestVoice(availableVoices, targetSpeechLang);
+
+    // Use native browser SpeechSynthesis ONLY when a matching voice actually exists;
+    // otherwise fall back to server /api/tts WAV audio so English voices never skip
+    // non-Latin text and read bare digits.
+    if (hasSpeechApi && matchedVoice) {
+      const chunks = splitIntoSpeechChunks(cleanText);
+      setSpeakingIndex(index);
+
+      const speakChunk = (chunkIdx) => {
+        if (speechSessionRef.current !== sessionId || chunkIdx >= chunks.length) {
+          if (speechSessionRef.current === sessionId) {
+            setSpeakingIndex(null);
+          }
+          return;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(chunks[chunkIdx]);
+        utterance.voice = matchedVoice;
+        utterance.lang = matchedVoice.lang || targetSpeechLang;
+        utterance.rate = 0.98;
+        utterance.onend = () => speakChunk(chunkIdx + 1);
+        utterance.onerror = () => {
+          if (speechSessionRef.current === sessionId) {
+            setSpeakingIndex(null);
+          }
+        };
+
+        try {
+          window.speechSynthesis.resume?.();
+        } catch {
+          // ignore resume errors
+        }
+        window.speechSynthesis.speak(utterance);
+      };
+
+      speakChunk(0);
+      return;
+    }
+
+    try {
+      audioEl.muted = true;
+      audioEl.src = SILENT_WAV_DATA_URI;
+      const unlockPromise = audioEl.play();
+      if (unlockPromise && typeof unlockPromise.then === "function") {
+        unlockPromise
+          .then(() => {
+            if (audioEl.src === SILENT_WAV_DATA_URI) {
+              audioEl.pause();
+            }
+            audioEl.muted = false;
+          })
+          .catch(() => {
+            audioEl.muted = false;
+          });
+      }
+    } catch {
+      audioEl.muted = false;
+    }
+
+    playServerTtsAudio(cleanText, targetSpeechLang, index, sessionId, audioEl);
   };
 
   const handleVoiceInput = () => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setUploadNotice("Voice recognition is not supported in this browser.");
+      setUploadNotice(t("query", "noVoiceSupport"));
       return;
     }
 
     if (recording && recognitionRef.current) {
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
       setRecording(false);
       return;
     }
@@ -112,8 +470,14 @@ function Query() {
     recognition.interimResults = false;
     recognitionRef.current = recognition;
 
-    recognition.start();
-    setRecording(true);
+    try {
+      recognition.start();
+      setRecording(true);
+    } catch {
+      setRecording(false);
+      setUploadNotice(t("query", "voiceCaptureError"));
+      return;
+    }
 
     recognition.onresult = (event) => {
       const text = event.results?.[0]?.[0]?.transcript || "";
@@ -126,7 +490,7 @@ function Query() {
 
     recognition.onerror = () => {
       setRecording(false);
-      setUploadNotice("Could not capture voice input. Please try again.");
+      setUploadNotice(t("query", "voiceCaptureError"));
     };
 
     recognition.onend = () => {
@@ -138,12 +502,12 @@ function Query() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setUploadNotice("Only JPEG, PNG, and WebP images are allowed.");
+      setUploadNotice(t("query", "invalidImageType"));
       e.target.value = "";
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setUploadNotice("Image must be 5 MB or smaller.");
+      setUploadNotice(t("query", "imageTooLarge"));
       e.target.value = "";
       return;
     }
@@ -161,11 +525,11 @@ function Query() {
   const handleSubmit = async (manualQuery, mode = "text") => {
     const currentQuery = (manualQuery ?? query).trim();
     if (!currentQuery && !imageFile) {
-      setUploadNotice("Please type a question or upload an image.");
+      setUploadNotice(t("query", "missingQuestion"));
       return;
     }
     if (currentQuery.length > MAX_MESSAGE_CHARS) {
-      setUploadNotice(`Message must be ${MAX_MESSAGE_CHARS} characters or fewer.`);
+      setUploadNotice(t("query", "msgTooLong", { max: MAX_MESSAGE_CHARS }));
       return;
     }
     setUploadNotice("");
@@ -186,6 +550,10 @@ function Query() {
     }
 
     setLoading(true);
+    setSlowWake(false);
+    const slowTimer = setTimeout(() => setSlowWake(true), 5000);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 70000);
 
     try {
       const formData = new FormData();
@@ -203,25 +571,31 @@ function Query() {
       const response = await fetch(`${API_BASE_URL}/api/chat`, {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || "Error processing your query.");
+        throw new Error(data.error || t("query", "chatError"));
       }
 
       setMessages((prev) => [...prev, { type: "bot", content: data.reply }]);
       setImageFile(null);
     } catch (error) {
+      const isTimeout = error?.name === "AbortError";
       setMessages((prev) => [
         ...prev,
         {
           type: "bot",
-          content:
-            error.message || "Error processing your query. Please try again.",
+          content: isTimeout
+            ? t("query", "chatError")
+            : error.message || t("query", "chatError"),
         },
       ]);
     } finally {
+      clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
+      setSlowWake(false);
       setLoading(false);
     }
   };
@@ -229,10 +603,9 @@ function Query() {
   const handleClearChat = () => {
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     objectUrlsRef.current = [];
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setSpeakingIndex(null);
+    ttsCacheRef.current.forEach((url) => URL.revokeObjectURL(url));
+    ttsCacheRef.current.clear();
+    stopAllAudio();
     setMessages([]);
     setImageFile(null);
     setQuery("");
@@ -244,7 +617,7 @@ function Query() {
       id="main-content"
       className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-2 sm:p-6"
     >
-      <div className="w-full max-w-3xl h-[calc(100dvh-6.5rem)] min-h-[480px] max-h-[840px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
+      <div className="w-full max-w-3xl h-[calc(100dvh-7.5rem)] sm:h-[calc(100dvh-6.5rem)] min-h-[420px] max-h-[840px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
         {/* Chat Header */}
         <div className="flex flex-col gap-2 bg-white border-b border-gray-200 px-3 sm:px-5 py-3 shadow-sm flex-shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -277,11 +650,8 @@ function Query() {
               <select
                 id="chat-reply-language"
                 value={replyLangMode}
-                onChange={(e) => {
-                  setReplyOverride(true);
-                  setReplyLangMode(e.target.value);
-                }}
-                className="border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
+                onChange={(e) => handleReplyLangChange(e.target.value)}
+                className="border border-gray-300 rounded-lg px-2 py-1 text-base sm:text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
               >
                 <option value="auto">{t("query", "autoMatch")}</option>
                 {languages.map((lang) => (
@@ -300,8 +670,11 @@ function Query() {
               <select
                 id="chat-voice-language"
                 value={voiceLang}
-                onChange={(e) => setVoiceLang(e.target.value)}
-                className="border border-gray-300 rounded-lg px-2 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
+                onChange={(e) => {
+                  setVoiceOverride(true);
+                  setVoiceLang(e.target.value);
+                }}
+                className="border border-gray-300 rounded-lg px-2 py-1 text-base sm:text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-green-600"
               >
                 {languages.map((lang) => (
                   <option key={lang.speechLang} value={lang.speechLang}>
@@ -323,7 +696,7 @@ function Query() {
                   maxLength={50}
                   onChange={(e) => setCustomReplyLang(e.target.value)}
                   placeholder={t("query", "customPlaceholder")}
-                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1 text-xs sm:text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-600"
+                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1 text-base sm:text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-600"
                 />
               </div>
             )}
@@ -363,9 +736,14 @@ function Query() {
                     <button
                       type="button"
                       onClick={() => handleSpeak(msg.content, index)}
-                      className="inline-flex items-center gap-1 text-xs text-green-800 hover:text-green-950 font-medium px-2 py-0.5 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+                      className="inline-flex items-center gap-1.5 text-xs text-green-800 hover:text-green-950 font-medium px-2.5 py-1 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
                     >
-                      {speakingIndex === index ? (
+                      {audioLoadingIndex === index ? (
+                        <>
+                          <IoStopCircle className="animate-pulse" aria-hidden="true" />
+                          <span>{t("query", "preparingAudio")}</span>
+                        </>
+                      ) : speakingIndex === index ? (
                         <>
                           <IoStopCircle aria-hidden="true" />
                           <span>{t("query", "stopListen")}</span>
@@ -388,8 +766,11 @@ function Query() {
           ))}
 
           {loading && (
-            <div role="status" className="self-start text-gray-600 text-sm">
-              {t("query", "thinking")}
+            <div role="status" className="self-start text-gray-600 text-sm space-y-1">
+              <p>{t("query", "thinking")}</p>
+              {slowWake && (
+                <p className="text-xs text-green-800">{t("query", "slowWakeHint")}</p>
+              )}
             </div>
           )}
           <div ref={messagesEndRef} />
@@ -399,12 +780,12 @@ function Query() {
         {imageFile && (
           <div className="bg-green-50 border-t border-green-200 px-4 py-1.5 text-xs text-green-900 flex items-center justify-between gap-2 flex-shrink-0">
             <span className="truncate">
-              📷 Ready to send with your question: <strong>{imageFile.name}</strong>
+              📷 {t("query", "imageReady")} <strong>{imageFile.name}</strong>
             </span>
             <button
               type="button"
               onClick={() => setImageFile(null)}
-              aria-label="Remove attached image"
+              aria-label={t("query", "removeImage")}
               className="p-0.5 rounded hover:bg-green-200 text-green-900 flex-shrink-0"
             >
               <IoClose className="text-base" aria-hidden="true" />
@@ -441,14 +822,14 @@ function Query() {
               value={query}
               maxLength={MAX_MESSAGE_CHARS}
               onChange={(e) => setQuery(e.target.value)}
-              className="flex-1 min-w-0 bg-transparent outline-none text-gray-900 placeholder-gray-500 text-[15px]"
+              className="flex-1 min-w-0 bg-transparent outline-none text-gray-900 placeholder-gray-500 text-base sm:text-[15px]"
             />
 
             <div className="flex items-center gap-1.5 ml-2 flex-shrink-0">
               <label
                 className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-200 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-green-600"
-                title="Upload crop image (JPEG, PNG, WebP up to 5 MB)"
-                aria-label="Upload crop image"
+                title={t("query", "uploadLabel")}
+                aria-label={t("query", "uploadLabel")}
               >
                 <IoCloudUpload className="text-[20px] text-gray-700" aria-hidden="true" />
                 <input
@@ -462,8 +843,8 @@ function Query() {
               <button
                 type="button"
                 onClick={handleVoiceInput}
-                title={recording ? "Stop voice input" : "Start voice input"}
-                aria-label={recording ? "Stop voice input" : "Start voice input"}
+                title={recording ? t("query", "micStopLabel") : t("query", "micStartLabel")}
+                aria-label={recording ? t("query", "micStopLabel") : t("query", "micStartLabel")}
                 aria-pressed={recording}
                 className={`w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
                   recording
@@ -479,7 +860,7 @@ function Query() {
           <button
             type="submit"
             disabled={loading}
-            aria-label="Send message"
+            aria-label={t("query", "sendLabel")}
             className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
           >
             <IoSend className="text-[18px]" aria-hidden="true" />

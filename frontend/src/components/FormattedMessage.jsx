@@ -46,11 +46,15 @@ function renderInline(text, keyPrefix) {
 export function stripMarkdown(text) {
   if (!text || typeof text !== "string") return "";
   return text
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s*(?:[\d\u0966-\u096F]+[.)]\s*)?/gm, "")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
     .replace(/^\s*[-*•]\s+/gm, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/\r?\n+/g, ". ")
+    .replace(/\.\s*\./g, ".")
+    .replace(/\s{2,}/g, " ")
     .trim();
 }
 
@@ -137,8 +141,8 @@ function FormattedMessage({ content }) {
       continue;
     }
 
-    // Numbered list (1. item)
-    const numberedMatch = line.match(/^\d+\.\s+(.+)$/);
+    // Numbered list (1. item or १. item)
+    const numberedMatch = line.match(/^[\d\u0966-\u096F]+[.)]\s+(.+)$/);
     if (numberedMatch) {
       if (listType !== "ol") flushList();
       listType = "ol";
