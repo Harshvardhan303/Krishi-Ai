@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { IoCloudUpload, IoSend, IoVolumeHigh, IoStopCircle } from "react-icons/io5";
+import { IoCloudUpload, IoSend, IoVolumeHigh, IoStopCircle, IoClose } from "react-icons/io5";
 import { FaMicrophone } from "react-icons/fa";
 import { useLanguage } from "./context/LanguageContext";
+import FormattedMessage, { stripMarkdown } from "./components/FormattedMessage";
 import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -20,9 +21,8 @@ function Query() {
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
 
-  // Voice input language + reply language can be switched independently at any time
   const [voiceLang, setVoiceLang] = useState(currentLanguage.speechLang);
-  const [replyLangMode, setReplyLangMode] = useState(currentLanguage.code); // "auto" | "custom" | lang.code
+  const [replyLangMode, setReplyLangMode] = useState(currentLanguage.code);
   const [customReplyLang, setCustomReplyLang] = useState("");
   const [replyOverride, setReplyOverride] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState(null);
@@ -31,7 +31,6 @@ function Query() {
   const objectUrlsRef = useRef([]);
   const messagesEndRef = useRef(null);
 
-  // Sync chat defaults when global header language changes, unless user explicitly set custom/auto override
   useEffect(() => {
     setVoiceLang(currentLanguage.speechLang);
     if (!replyOverride) {
@@ -85,7 +84,7 @@ function Query() {
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(stripMarkdown(text));
     utterance.lang = resolvedSpeechCode || "en-IN";
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
@@ -269,7 +268,7 @@ function Query() {
             )}
           </div>
 
-          {/* Language Controls: Independent Voice Input & Reply Language */}
+          {/* Language Controls */}
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-1.5">
               <label htmlFor="chat-reply-language" className="text-gray-600 font-medium">
@@ -345,10 +344,10 @@ function Query() {
           {messages.map((msg, index) => (
             <div
               key={index}
-              className={`max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl shadow-sm ${
+              className={`px-4 py-3 rounded-2xl shadow-sm ${
                 msg.type === "user"
-                  ? "self-end bg-green-100 text-gray-900"
-                  : "self-start bg-white border border-gray-200 text-gray-800"
+                  ? "self-end max-w-[85%] sm:max-w-md bg-green-100 text-gray-900"
+                  : "self-start max-w-[92%] sm:max-w-[85%] bg-white border border-gray-200 text-gray-800"
               }`}
             >
               {msg.mode === "image" ? (
@@ -357,33 +356,33 @@ function Query() {
                   alt={msg.fileName || "Uploaded crop"}
                   className="max-w-[200px] rounded-lg shadow-sm"
                 />
-              ) : (
+              ) : msg.type === "bot" ? (
                 <>
-                  <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
-                    {msg.mode === "voice" ? `🎤 ${msg.content}` : msg.content}
-                  </p>
-                  {msg.type === "bot" && (
-                    <div className="mt-2 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleSpeak(msg.content, index)}
-                        className="inline-flex items-center gap-1 text-xs text-green-800 hover:text-green-950 font-medium px-2 py-0.5 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
-                      >
-                        {speakingIndex === index ? (
-                          <>
-                            <IoStopCircle aria-hidden="true" />
-                            <span>{t("query", "stopListen")}</span>
-                          </>
-                        ) : (
-                          <>
-                            <IoVolumeHigh aria-hidden="true" />
-                            <span>{t("query", "listen")}</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
+                  <FormattedMessage content={msg.content} />
+                  <div className="mt-2.5 pt-2 border-t border-gray-100 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSpeak(msg.content, index)}
+                      className="inline-flex items-center gap-1 text-xs text-green-800 hover:text-green-950 font-medium px-2 py-0.5 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+                    >
+                      {speakingIndex === index ? (
+                        <>
+                          <IoStopCircle aria-hidden="true" />
+                          <span>{t("query", "stopListen")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <IoVolumeHigh aria-hidden="true" />
+                          <span>{t("query", "listen")}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </>
+              ) : (
+                <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
+                  {msg.mode === "voice" ? `🎤 ${msg.content}` : msg.content}
+                </p>
               )}
             </div>
           ))}
@@ -396,6 +395,23 @@ function Query() {
           <div ref={messagesEndRef} />
         </div>
 
+        {/* Staged Image Indicator */}
+        {imageFile && (
+          <div className="bg-green-50 border-t border-green-200 px-4 py-1.5 text-xs text-green-900 flex items-center justify-between gap-2 flex-shrink-0">
+            <span className="truncate">
+              📷 Ready to send with your question: <strong>{imageFile.name}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setImageFile(null)}
+              aria-label="Remove attached image"
+              className="p-0.5 rounded hover:bg-green-200 text-green-900 flex-shrink-0"
+            >
+              <IoClose className="text-base" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {/* Upload / Validation Notice */}
         {uploadNotice && (
           <div
@@ -405,12 +421,6 @@ function Query() {
             {uploadNotice}
           </div>
         )}
-
-        {/* Pesticide & Dosage Safety Disclaimer */}
-        <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 text-xs text-amber-900 flex-shrink-0">
-          ⚠️ <strong>{t("query", "disclaimerTitle")}</strong>{" "}
-          {t("query", "disclaimerBody")}
-        </div>
 
         {/* Input Bar */}
         <form
