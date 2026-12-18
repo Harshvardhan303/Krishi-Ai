@@ -9,8 +9,8 @@ KrishiAI is a multilingual farmer-assistant web application built with **React +
 
 ## Key Features
 - **Any-to-Any Multilingual UI & AI Chat (`/query`):**
-  - Global header language selector supporting 12 languages (English, Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali, Punjabi, Malayalam, Odia, Urdu with RTL layout).
-  - Independent **Reply Language** (`Auto` or any target language, including custom languages) and **Voice Input Language** (`Web Speech API`), multi-turn conversation history, crop photo analysis, structured formatted responses, and browser read-aloud (`SpeechSynthesis`).
+  - Global header language selector supporting 12 languages (English, Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali, Punjabi, Malayalam, Odia, Urdu with RTL layout) and automatic `<html lang>` / `dir` sync.
+  - Independent **Reply Language** (`Auto` or any target language, including custom languages) and **Mic Language** (`Web Speech API`), multi-turn conversation history, crop photo analysis, structured formatted responses, and hybrid read-aloud (script-aware `SpeechSynthesis` voice matching with automatic server-side `/api/tts` WAV fallback when the browser lacks a voice for that script).
 - **Weather Forecast (`/weather`):** 7-day forecast, rain chance, humidity, wind, and weather alerts proxied via Express.
 - **Mandi Prices (`/priceupdate`):** Proxied agricultural market rates with mobile cards + desktop table, client-side filtering, and a graceful **e-NAM / Agmarknet** fallback card when `MANDI_API_KEY` is not yet configured.
 - **Agriculture News (`/news`):** India farming news proxied via Express with safe external link validation.
@@ -53,7 +53,8 @@ Krishi-Ai/
 | :--- | :--- | :--- | :--- |
 | `GET /api/health` | Public | Exempt | Health check (`{"status":"ok"}`) |
 | `POST /api/chat` | Public | 20 / 15 min per IP | Multilingual Gemini chat (text, history, optional 5 MB JPEG/PNG/WebP image) |
-| `GET /api/weather` | Public | 100 / 15 min per IP | WeatherAPI proxy (`?location=...&days=1..7`) |
+| `POST /api/tts` | Public | 15 / 15 min per IP | Server-side multilingual text-to-speech (`audio/wav`) fallback when browser lacks a native voice |
+| `GET /api/weather` | Public | 100 / 15 min per IP | WeatherAPI proxy (`?location=...&days=1..7&lang=...`) |
 | `GET /api/prices` | Public | 100 / 15 min per IP | data.gov.in Mandi proxy (`?limit=1..100&offset=0...`), returns `503` with `configured:false` if key unset |
 | `GET /api/news` | Public | 100 / 15 min per IP | newsdata.io proxy (`?q=...&country=in`) |
 | `POST /api/feedback` | Public | 15 / 15 min per IP | Submit validated feedback to MongoDB |

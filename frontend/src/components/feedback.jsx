@@ -3,6 +3,7 @@ import { useLanguage } from "../context/LanguageContext";
 import "./feed.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Feedback() {
   const { t } = useLanguage();
@@ -20,35 +21,65 @@ function Feedback() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanName = formData.name.trim();
+    const cleanEmail = formData.email.trim();
+    const cleanMessage = formData.message.trim();
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setStatus({ type: "error", text: `❌ ${t("support", "invalidName")}` });
+      return;
+    }
+    if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 254) {
+      setStatus({ type: "error", text: `❌ ${t("support", "invalidEmail")}` });
+      return;
+    }
+    if (cleanMessage.length < 5 || cleanMessage.length > 2000) {
+      setStatus({ type: "error", text: `❌ ${t("support", "invalidMessage")}` });
+      return;
+    }
+
     setSubmitting(true);
-    setStatus({ type: "", text: "Sending feedback..." });
+    setStatus({ type: "", text: t("feedback", "sendingStatus") });
+
+    const slowTimer = setTimeout(() => {
+      setStatus({ type: "", text: `⏳ ${t("feedback", "slowServerHint")}` });
+    }, 4500);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 70000);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          message: cleanMessage,
+        }),
+        signal: controller.signal,
       });
 
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setStatus({
           type: "success",
-          text: "✅ Thank you! Your feedback has been received.",
+          text: `✅ ${t("feedback", "successStatus")}`,
         });
         setFormData({ name: "", email: "", message: "" });
       } else {
         setStatus({
           type: "error",
-          text: `❌ ${data.error || "Could not submit feedback."}`,
+          text: `❌ ${data.error || t("feedback", "errorStatus")}`,
         });
       }
     } catch {
       setStatus({
         type: "error",
-        text: "❌ Could not send feedback. Please try again.",
+        text: `❌ ${t("feedback", "networkError")}`,
       });
     } finally {
+      clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
       setSubmitting(false);
     }
   };

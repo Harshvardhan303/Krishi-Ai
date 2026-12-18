@@ -31,11 +31,11 @@ function Priceupdate() {
       }
       setPrices(Array.isArray(data.records) ? data.records : []);
     } catch (err) {
-      setError(err.message || "Error fetching mandi prices. Please try again.");
+      setError(err.message || t("prices", "fetchError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchMandiPrices();
@@ -70,7 +70,7 @@ function Priceupdate() {
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder={t("prices", "filterPlaceholder")}
-                  className="w-full sm:w-64 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                  className="w-full sm:w-64 px-3 py-2 text-base sm:text-sm bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                 />
               </>
             )}
@@ -184,23 +184,23 @@ function Priceupdate() {
                     {item.state || "—"}
                   </p>
                   <p className="text-xs text-gray-500">
-                    Variety: {item.variety || "—"} · Grade: {item.grade || "—"}
+                    {t("prices", "varietyLabel")}: {item.variety || "—"} · {t("prices", "gradeLabel")}: {item.grade || "—"}
                   </p>
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center text-xs">
                     <div>
-                      <span className="block text-gray-500">Min</span>
+                      <span className="block text-gray-500">{t("prices", "minLabel")}</span>
                       <span className="font-semibold text-gray-900">
                         ₹{item.min_price ?? "—"}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-gray-500">Max</span>
+                      <span className="block text-gray-500">{t("prices", "maxLabel")}</span>
                       <span className="font-semibold text-gray-900">
                         ₹{item.max_price ?? "—"}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-gray-500">Modal</span>
+                      <span className="block text-gray-500">{t("prices", "modalLabel")}</span>
                       <span className="font-semibold text-green-700">
                         ₹{item.modal_price ?? "—"}
                       </span>
@@ -215,15 +215,15 @@ function Priceupdate() {
               <table className="min-w-full text-sm">
                 <thead className="bg-green-100 text-gray-900">
                   <tr>
-                    <th scope="col" className="py-3 px-3 border-b text-left">State</th>
-                    <th scope="col" className="py-3 px-3 border-b text-left">District</th>
-                    <th scope="col" className="py-3 px-3 border-b text-left">Market</th>
-                    <th scope="col" className="py-3 px-3 border-b text-left">Commodity</th>
-                    <th scope="col" className="py-3 px-3 border-b text-left">Variety</th>
-                    <th scope="col" className="py-3 px-3 border-b text-left">Grade</th>
-                    <th scope="col" className="py-3 px-3 border-b text-right">Min Price (₹)</th>
-                    <th scope="col" className="py-3 px-3 border-b text-right">Max Price (₹)</th>
-                    <th scope="col" className="py-3 px-3 border-b text-right">Modal Price (₹)</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colState")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colDistrict")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colMarket")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colCommodity")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colVariety")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-left">{t("prices", "colGrade")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">{t("prices", "colMin")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">{t("prices", "colMax")}</th>
+                    <th scope="col" className="py-3 px-3 border-b text-right">{t("prices", "colModal")}</th>
                   </tr>
                 </thead>
                 <tbody>

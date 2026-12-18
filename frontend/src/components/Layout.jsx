@@ -8,10 +8,17 @@ import { TbWorld } from "react-icons/tb";
 import { GiWheat } from "react-icons/gi";
 import { useLanguage } from "../context/LanguageContext";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoMissing, setLogoMissing] = useState(false);
   const { langCode, setLangCode, languages, t } = useLanguage();
+
+  useEffect(() => {
+    // Pre-warm free-tier backend on app load to reduce cold-start delay on Support/Chat
+    fetch(`${API_BASE_URL}/api/health`).catch(() => {});
+  }, []);
 
   const navLinks = [
     {
@@ -115,7 +122,7 @@ function Layout() {
               id="global-language-select"
               value={langCode}
               onChange={(e) => setLangCode(e.target.value)}
-              className="bg-transparent text-xs sm:text-sm font-medium text-gray-800 focus:outline-none cursor-pointer max-w-[115px] sm:max-w-[150px]"
+              className="bg-transparent text-base sm:text-sm font-medium text-gray-800 focus:outline-none cursor-pointer max-w-[125px] sm:max-w-[155px]"
             >
               {languages.map((lang) => (
                 <option key={lang.code} value={lang.code}>

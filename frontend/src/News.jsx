@@ -108,13 +108,11 @@ const News = () => {
         setNews([]);
       }
     } catch (err) {
-      setError(
-        err.message || "⚠ Error fetching news. Please try again later."
-      );
+      setError(err.message || `⚠ ${t("news", "fetchError")}`);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchNews();
@@ -181,14 +179,14 @@ const News = () => {
                   />
                 )}
                 <h2 className="text-green-900 font-semibold text-lg mb-2">
-                  {item.title || "No title available"}
+                  {item.title || t("news", "noTitle")}
                 </h2>
                 <p className="text-gray-700 text-sm flex-1">
                   {item.description
                     ? item.description.length > 140
                       ? `${item.description.slice(0, 140)}...`
                       : item.description
-                    : "No description available."}
+                    : t("news", "noDesc")}
                 </p>
                 {isSafeHttpUrl(item.link) && (
                   <a

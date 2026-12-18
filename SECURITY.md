@@ -13,6 +13,7 @@
 - **CORS:** Restricted to explicit origins listed in `CORS_ORIGIN` (trailing slashes normalized; non-matching browser origins receive `403`).
 - **Rate Limiting (`express-rate-limit`):**
   - `POST /api/chat`: `20` requests per 15 minutes per IP.
+  - `POST /api/tts`: `15` requests per 15 minutes per IP (capped at `1200` characters).
   - `POST /api/feedback` & `POST /api/support`: `15` requests per 15 minutes per IP.
   - Other `/api/*` endpoints (excluding `/api/health`): `100` requests per 15 minutes per IP.
 - **Image Uploads (`POST /api/chat`):** Maximum `1` file, `5 MB` cap, MIME allowlist (`image/jpeg`, `image/png`, `image/webp`), and binary magic-byte header verification.

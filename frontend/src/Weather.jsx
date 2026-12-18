@@ -13,7 +13,7 @@ function normalizeIconUrl(iconUrl) {
 }
 
 function Weather() {
-  const { t } = useLanguage();
+  const { t, langCode } = useLanguage();
   const [weatherData, setWeatherData] = useState(null);
   const [location, setLocation] = useState("Bengaluru");
   const [searchTerm, setSearchTerm] = useState("Bengaluru");
@@ -22,7 +22,7 @@ function Weather() {
 
   const fetchWeatherData = useCallback(async () => {
     if (!location.trim()) {
-      setError("Please enter a city or location name.");
+      setError(t("weather", "emptyLocation"));
       setLoading(false);
       return;
     }
@@ -33,19 +33,19 @@ function Weather() {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/weather?location=${encodeURIComponent(location.trim())}&days=7`
+        `${API_BASE_URL}/api/weather?location=${encodeURIComponent(location.trim())}&days=7&lang=${encodeURIComponent(langCode)}`
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || "Location not found. Try again!");
+        throw new Error(data.error || t("weather", "fetchError"));
       }
       setWeatherData(data);
     } catch (err) {
-      setError(err.message || "Unable to fetch weather details.");
+      setError(err.message || t("weather", "fetchError"));
     } finally {
       setLoading(false);
     }
-  }, [location]);
+  }, [location, langCode, t]);
 
   useEffect(() => {
     fetchWeatherData();
@@ -60,9 +60,14 @@ function Weather() {
   const getShortDayName = (dateString) => {
     if (!dateString) return "";
     const date = new Date(`${dateString}T00:00:00`);
-    return Number.isNaN(date.getTime())
-      ? dateString
-      : date.toLocaleDateString("en-US", { weekday: "short" });
+    if (Number.isNaN(date.getTime())) return dateString;
+    try {
+      return date.toLocaleDateString(langCode === "en" ? "en-US" : `${langCode}-IN`, {
+        weekday: "short",
+      });
+    } catch {
+      return date.toLocaleDateString("en-US", { weekday: "short" });
+    }
   };
 
   const forecastDays = weatherData?.forecast?.forecastday ?? [];
@@ -101,7 +106,7 @@ function Weather() {
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("weather", "searchPlaceholder")}
               maxLength={100}
-              className="flex-1 bg-transparent outline-none text-gray-800 placeholder-gray-500 w-full py-1"
+              className="flex-1 bg-transparent outline-none text-base sm:text-sm text-gray-800 placeholder-gray-500 w-full py-1"
             />
           </div>
           <button
@@ -295,7 +300,7 @@ function Weather() {
                           {Math.round(day.day?.maxtemp_c ?? 0)}°C
                         </p>
                         <p className="text-xs text-gray-600">
-                          {Math.round(day.day?.mintemp_c ?? 0)}°C min
+                          {Math.round(day.day?.mintemp_c ?? 0)}°C {t("weather", "minSuffix")}
                         </p>
                       </div>
                     );

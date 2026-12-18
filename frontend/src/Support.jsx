@@ -7,6 +7,18 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const SUPPORT_PHONE = "7270849989";
 const SUPPORT_EMAIL = "harshvardhantiwari65@gmail.com";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizePhoneDigits(phone) {
+  return phone.replace(/[\u0966-\u096F\u0660-\u0669\u06F0-\u06F9\u09E6-\u09EF]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0966 && code <= 0x096f) return String(code - 0x0966);
+    if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+    if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+    if (code >= 0x09e6 && code <= 0x09ef) return String(code - 0x09e6);
+    return ch;
+  });
+}
 
 const Support = () => {
   const { t } = useLanguage();
@@ -29,20 +41,54 @@ const Support = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanName = formData.name.trim();
+    const cleanEmail = formData.email.trim();
+    const cleanPhone = normalizePhoneDigits(formData.phone.trim());
+    const cleanMessage = formData.message.trim();
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setSupportStatus({ type: "error", text: `❌ ${t("support", "invalidName")}` });
+      return;
+    }
+    if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 254) {
+      setSupportStatus({ type: "error", text: `❌ ${t("support", "invalidEmail")}` });
+      return;
+    }
+    if (cleanPhone && !/^[+\d\s()-]{7,20}$/.test(cleanPhone)) {
+      setSupportStatus({ type: "error", text: `❌ ${t("support", "invalidPhone")}` });
+      return;
+    }
+    if (cleanMessage.length < 5 || cleanMessage.length > 2000) {
+      setSupportStatus({ type: "error", text: `❌ ${t("support", "invalidMessage")}` });
+      return;
+    }
+
     setSubmitting(true);
-    setSupportStatus({ type: "", text: "Sending support request..." });
+    setSupportStatus({ type: "", text: t("support", "sendingStatus") });
+
+    const slowTimer = setTimeout(() => {
+      setSupportStatus({ type: "", text: `⏳ ${t("support", "slowServerHint")}` });
+    }, 4500);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 70000);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/support`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          message: cleanMessage,
+        }),
+        signal: controller.signal,
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setSupportStatus({
           type: "success",
-          text: "✅ Support request submitted! Our team will reach out soon.",
+          text: `✅ ${t("support", "successStatus")}`,
         });
         setFormData({
           name: "",
@@ -53,15 +99,17 @@ const Support = () => {
       } else {
         setSupportStatus({
           type: "error",
-          text: `❌ ${data.error || "Could not submit support request."}`,
+          text: `❌ ${data.error || t("support", "errorStatus")}`,
         });
       }
     } catch {
       setSupportStatus({
         type: "error",
-        text: "❌ Network error. Please check your connection and try again.",
+        text: `❌ ${t("support", "networkError")}`,
       });
     } finally {
+      clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
       setSubmitting(false);
     }
   };
@@ -131,7 +179,7 @@ const Support = () => {
                     minLength={2}
                     maxLength={100}
                     required
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-base sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                   />
                 </div>
 
@@ -153,7 +201,7 @@ const Support = () => {
                       placeholder={t("support", "emailPlaceholder")}
                       maxLength={254}
                       required
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-base sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                     />
                   </div>
                   <div>
@@ -173,7 +221,7 @@ const Support = () => {
                       onChange={handleChange}
                       placeholder={t("support", "phonePlaceholder")}
                       maxLength={20}
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-base sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                     />
                   </div>
                 </div>
@@ -195,7 +243,7 @@ const Support = () => {
                     minLength={5}
                     maxLength={2000}
                     required
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-base sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
                   />
                 </div>
 

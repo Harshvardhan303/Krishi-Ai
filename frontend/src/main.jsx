@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import "./index.css";
-import { LanguageProvider } from "./context/LanguageContext.jsx";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext.jsx";
 import Layout from "./components/Layout.jsx";
 import App from "./App.jsx";
 import Query from "./Query.jsx";
@@ -14,21 +14,23 @@ import News from "./News.jsx";
 import Support from "./Support.jsx";
 
 function NotFound() {
+  const { t } = useLanguage();
   return (
     <main
       id="main-content"
       className="flex-1 flex flex-col items-center justify-center text-center px-4 py-16 bg-[#f6f8f6]"
     >
-      <h1 className="text-3xl font-bold text-gray-900 mb-2">Page Not Found</h1>
+      <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        {t("notFound", "title")}
+      </h1>
       <p className="text-gray-600 mb-6 max-w-md">
-        The page you requested could not be found. Return to the KrishiAI home
-        page to continue.
+        {t("notFound", "desc")}
       </p>
       <Link
         to="/"
         className="px-5 py-2.5 bg-[#2f7a38] text-white font-medium rounded-xl hover:bg-green-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
       >
-        Back to Home
+        {t("notFound", "backHome")}
       </Link>
     </main>
   );
