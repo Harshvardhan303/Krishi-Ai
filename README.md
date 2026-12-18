@@ -2,8 +2,7 @@
 
 KrishiAI is a multilingual farmer-assistant web application built with **React + Vite + Tailwind CSS + React Router** on the frontend and **Express + MongoDB + Google Gemini API** on the backend.
 
-- **Live Frontend (Vercel):** https://krishi-ai-one-sage.vercel.app
-- **Live Backend (Render):** https://krishiai-backend-d44a.onrender.com
+- **Live Link:** https://krishi-ai-one-sage.vercel.app
 
 ---
 
@@ -117,7 +116,7 @@ cd ../frontend && npm run build
 - `ADMIN_API_KEY`: Strong random secret for protected admin endpoints (`GET /api/feedback`, `GET /api/support`)
 
 ### Frontend (`frontend/.env` / Vercel)
-- `VITE_API_URL`: Backend URL with no trailing slash (e.g. `https://krishiai-backend-d44a.onrender.com`)
+- `VITE_API_URL`: Backend URL with no trailing slash (e.g. `https://your-backend-service.onrender.com`)
 
 ---
 
