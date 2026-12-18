@@ -45,7 +45,8 @@ const apiLimiter = rateLimit({
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path === "/chat" || req.path === "/health",
+  skip: (req) =>
+    req.path === "/chat" || req.path === "/health" || req.path === "/tts",
   message: { error: "Too many requests. Please slow down and try again later." },
 });
 
@@ -55,6 +56,14 @@ const chatLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many chat requests. Please wait a few minutes and try again." },
+});
+
+const ttsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many audio requests. Please wait a few minutes and try again." },
 });
 
 const formLimiter = rateLimit({
@@ -115,6 +124,34 @@ const MAX_CHAT_MESSAGE_CHARS = 2000;
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_TURN_CHARS = 2000;
 const MAX_HISTORY_TOTAL_CHARS = 12000;
+const MAX_TTS_CHARS = 1200;
+
+/**
+ * Wraps raw 16-bit signed little-endian mono PCM bytes in a standard RIFF/WAV header
+ * so all desktop and mobile browsers (including iOS Safari) can play it directly.
+ */
+function pcmToWavBuffer(pcmBuffer, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+  const dataSize = pcmBuffer.length;
+  const header = Buffer.alloc(44);
+
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write("WAVE", 8, "ascii");
+  header.write("fmt ", 12, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
 
 const SYSTEM_INSTRUCTION = `Role:
 You are KrishiAI, a practical, concise, multilingual digital assistant for Indian farmers and agriculture workers.
@@ -126,11 +163,11 @@ Main Purpose:
 Formatting Rules (STRICT):
 - Structure every answer cleanly so a farmer can scan it quickly on a phone:
   1. Start with a brief 1-sentence direct summary (no long greetings or filler).
-  2. Organize guidance into clear numbered sections using markdown headings like "### 1. Sunlight & Soil" or "### 1. Immediate Steps".
+  2. Organize guidance into clear numbered sections using markdown headings like "### 1. Sunlight & Soil" or "### 1. Immediate Steps" (translated into the active response language).
   3. Under each heading, use short bullet points ("- **Label:** concise action") with 1-2 lines per bullet.
   4. End with 1 short helpful tip or follow-up question.
-- When suggesting chemical pesticides or fertilizers, include a short 1-line note to verify dosage on the product label or with a local KVK/agronomist.
-- Use simple, practical language suitable for farmers; avoid jargon and never give unsafe or political content.`;
+- When suggesting chemical pesticides or fertilizers, include a short 1-line note in the target response language to verify dosage on the product label or with a local KVK/agronomist.
+- Use simple, practical everyday wording in the target language; translate all headings, labels, and notes naturally without mixing untranslated English headings into non-English answers.`;
 
 const GEMINI_MODEL_CANDIDATES = [
   ...new Set(
@@ -229,6 +266,29 @@ connectMongo();
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SAFE_TEXT_PARAM_REGEX = /^[\p{L}\p{N}\s,.'()-]{1,100}$/u;
 const COUNTRY_CODE_REGEX = /^[a-z]{2}$/i;
+const WEATHER_SUPPORTED_LANGS = new Set([
+  "hi",
+  "ta",
+  "te",
+  "kn",
+  "mr",
+  "bn",
+  "pa",
+  "gu",
+  "ml",
+  "ur",
+]);
+
+function normalizePhoneDigits(phone) {
+  return phone.replace(/[\u0966-\u096F\u0660-\u0669\u06F0-\u06F9\u09E6-\u09EF]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0966 && code <= 0x096f) return String(code - 0x0966);
+    if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
+    if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
+    if (code >= 0x09e6 && code <= 0x09ef) return String(code - 0x09e6);
+    return ch;
+  });
+}
 
 async function fetchUpstreamJson(url, notFoundMessage) {
   const response = await fetch(url, {
@@ -250,7 +310,8 @@ function validateContactInput({ name, email, message, phone }) {
   const cleanName = typeof name === "string" ? name.trim() : "";
   const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
   const cleanMessage = typeof message === "string" ? message.trim() : "";
-  const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+  const cleanPhone =
+    typeof phone === "string" ? normalizePhoneDigits(phone.trim()) : "";
 
   if (!cleanName || cleanName.length < 2 || cleanName.length > 100) {
     return { error: "Name must be between 2 and 100 characters." };
@@ -356,6 +417,12 @@ app.get("/api/weather", async (req, res) => {
       aqi: "no",
       alerts: "yes",
     });
+    if (typeof req.query.lang === "string") {
+      const requestedLang = req.query.lang.trim().toLowerCase();
+      if (WEATHER_SUPPORTED_LANGS.has(requestedLang)) {
+        params.set("lang", requestedLang);
+      }
+    }
     const data = await fetchUpstreamJson(
       `https://api.weatherapi.com/v1/forecast.json?${params.toString()}`,
       "Location not found. Try again!"
@@ -625,8 +692,8 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
 
     const languageDirective =
       !language || language.toLowerCase() === "auto"
-        ? "Language Rule: Automatically detect the language of the farmer's latest message (including Romanized Indian languages like Hinglish, Tanglish, or any regional/global language). Reply clearly in that same detected language."
-        : `Language Rule: You MUST write your entire response strictly in ${language}, regardless of what language the farmer wrote or spoke their question in or what language earlier conversation turns used. Use simple, natural ${language} suitable for farmers.`;
+        ? "Language Rule: Automatically detect the language of the farmer's latest message (including Romanized Indian languages like Hinglish, Tanglish, or any regional/global language). Write your entire response cleanly in that same detected language."
+        : `Language Rule: You MUST write your ENTIRE response (including every heading, bullet label, measurement/unit where natural, and the closing tip/note) strictly in ${language}, regardless of what language the farmer used or what language earlier conversation turns used. Use simple, natural ${language} suitable for farmers.`;
 
     const systemInstruction = `${SYSTEM_INSTRUCTION}\n\n${languageDirective}`;
 
@@ -644,6 +711,68 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
   } catch (err) {
     console.error("Gemini error:", err && err.message ? err.message : "unknown");
     res.status(500).json({ error: "Error processing your query. Please try again." });
+  }
+});
+
+// Server-side multilingual TTS fallback when browser lacks a native voice
+app.post("/api/tts", ttsLimiter, async (req, res) => {
+  try {
+    const rawText = req.body?.text;
+    if (typeof rawText !== "string" || !rawText.trim()) {
+      return res.status(400).json({ error: "Please provide text to read aloud." });
+    }
+    const cleanText = rawText.trim();
+    if (cleanText.length > MAX_TTS_CHARS) {
+      return res.status(400).json({
+        error: `Text must be ${MAX_TTS_CHARS} characters or fewer for voice synthesis.`,
+      });
+    }
+
+    const apiKey = getConfiguredKey("GEMINI_API_KEY");
+    if (!apiKey) {
+      return res.status(503).json({ error: "Voice synthesis is not configured on the server." });
+    }
+
+    const ai = new GoogleGenAI({ apiKey });
+    const result = await ai.models.generateContent({
+      model: process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts",
+      contents: [{ parts: [{ text: cleanText }] }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: "Kore" },
+          },
+        },
+      },
+    });
+
+    const inlinePart = result.candidates?.[0]?.content?.parts?.find(
+      (part) => part.inlineData && part.inlineData.data
+    )?.inlineData;
+
+    if (!inlinePart) {
+      return res.status(502).json({ error: "Could not synthesize voice audio." });
+    }
+
+    const rawAudio = Buffer.from(inlinePart.data, "base64");
+    const mimeType = String(inlinePart.mimeType || "audio/L16;codec=pcm;rate=24000");
+
+    let outBuffer = rawAudio;
+    let outMime = mimeType;
+    if (mimeType.toLowerCase().includes("l16") || mimeType.toLowerCase().includes("pcm")) {
+      const rateMatch = mimeType.match(/rate=(\d+)/i);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+      outBuffer = pcmToWavBuffer(rawAudio, Number.isFinite(sampleRate) ? sampleRate : 24000);
+      outMime = "audio/wav";
+    }
+
+    res.setHeader("Content-Type", outMime);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).send(outBuffer);
+  } catch (err) {
+    console.error("TTS error:", err && err.message ? err.message : "unknown");
+    return res.status(500).json({ error: "Unable to generate speech audio right now." });
   }
 });
 
