@@ -781,17 +781,21 @@ app.post("/api/chat", chatLimiter, upload.single("image"), async (req, res) => {
         systemInstruction,
         () => {
           headersSent = true;
-          res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-          res.setHeader("Cache-Control", "no-cache, no-transform");
-          res.setHeader("X-Accel-Buffering", "no");
-          res.status(200);
-          res.flushHeaders?.();
+          if (!res.writableEnded) {
+            res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+            res.setHeader("Cache-Control", "no-cache, no-transform");
+            res.setHeader("X-Accel-Buffering", "no");
+            res.status(200);
+            res.flushHeaders?.();
+          }
         },
         (textChunk) => {
-          res.write(`${JSON.stringify({ type: "delta", text: textChunk })}\n`);
+          if (!res.writableEnded) {
+            res.write(`${JSON.stringify({ type: "delta", text: textChunk })}\n`);
+          }
         }
       );
-      if (headersSent) {
+      if (headersSent && !res.writableEnded) {
         res.write(`${JSON.stringify({ type: "done" })}\n`);
         return res.end();
       }

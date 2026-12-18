@@ -180,7 +180,9 @@ function Query() {
   const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hasStreamStarted, setHasStreamStarted] = useState(false);
   const [slowWake, setSlowWake] = useState(false);
+  const [showWakeNote, setShowWakeNote] = useState(false);
   const [recording, setRecording] = useState(false);
 
   const [voiceLang, setVoiceLang] = useState(currentLanguage.speechLang);
@@ -577,11 +579,19 @@ function Query() {
       }
     }
 
+    const isFirstServerTurn = !messages.some(
+      (msg) => msg.type === "bot" && !msg.isError
+    );
+
     setLoading(true);
+    setHasStreamStarted(false);
     setSlowWake(false);
+    setShowWakeNote(isFirstServerTurn);
     const slowTimer = setTimeout(() => setSlowWake(true), 5000);
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), 70000);
+    const streamId = `stream-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let streamBubbleAdded = false;
 
     try {
       const formData = new FormData();
@@ -596,38 +606,118 @@ function Query() {
       }
       formData.append("language", resolvedReplyLanguage);
 
-      const response = await fetch(`${API_BASE_URL}/api/chat`, {
+      const response = await fetch(`${API_BASE_URL}/api/chat?stream=1`, {
         method: "POST",
         body: formData,
         signal: controller.signal,
       });
 
-      const data = await response.json().catch(() => ({}));
+      const contentType = response.headers.get("content-type") || "";
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
         throw new Error(data.error || t("query", "chatError"));
       }
 
-      setMessages((prev) => [...prev, { type: "bot", content: data.reply }]);
+      if (contentType.includes("application/x-ndjson") && response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let fullReply = "";
+        let streamErrorMsg = "";
+
+        const upsertStreamBubble = (content, isStreaming) => {
+          streamBubbleAdded = true;
+          setMessages((prev) => {
+            const exists = prev.some((m) => m.id === streamId);
+            if (exists) {
+              return prev.map((m) =>
+                m.id === streamId ? { ...m, content, isStreaming } : m
+              );
+            }
+            return [
+              ...prev,
+              { id: streamId, type: "bot", content, isStreaming },
+            ];
+          });
+        };
+
+        const processLine = (line) => {
+          const trimmed = line.trim();
+          if (!trimmed) return;
+          let evt;
+          try {
+            evt = JSON.parse(trimmed);
+          } catch {
+            return;
+          }
+          if (evt.type === "delta" && typeof evt.text === "string") {
+            if (!fullReply) {
+              clearTimeout(slowTimer);
+              setSlowWake(false);
+              setHasStreamStarted(true);
+            }
+            fullReply += evt.text;
+            upsertStreamBubble(fullReply, true);
+          } else if (evt.type === "error") {
+            streamErrorMsg = evt.error || t("query", "chatError");
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (value) {
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+              processLine(line);
+            }
+          }
+          if (done) break;
+        }
+        if (buffer.trim()) {
+          processLine(buffer);
+        }
+
+        if (streamErrorMsg) {
+          throw new Error(streamErrorMsg);
+        }
+        const finalReply = fullReply.trim();
+        if (!finalReply) {
+          throw new Error(t("query", "chatError"));
+        }
+        upsertStreamBubble(finalReply, false);
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setMessages((prev) => [...prev, { type: "bot", content: data.reply }]);
+      }
+
       setImageFile(null);
       setImagePreviewUrl("");
     } catch (error) {
       const isTimeout = error?.name === "AbortError";
-      setMessages((prev) => [
-        ...prev,
-        {
+      const errorText = isTimeout
+        ? t("query", "chatError")
+        : error.message || t("query", "chatError");
+
+      setMessages((prev) => {
+        const errCard = {
           type: "bot",
           isError: true,
           retryQuery: currentQuery,
           retryMode: mode,
-          content: isTimeout
-            ? t("query", "chatError")
-            : error.message || t("query", "chatError"),
-        },
-      ]);
+          content: errorText,
+        };
+        if (streamBubbleAdded) {
+          return prev.map((m) => (m.id === streamId ? errCard : m));
+        }
+        return [...prev, errCard];
+      });
     } finally {
       clearTimeout(slowTimer);
       clearTimeout(abortTimer);
       setSlowWake(false);
+      setHasStreamStarted(false);
       setLoading(false);
     }
   };
@@ -648,9 +738,9 @@ function Query() {
   return (
     <main
       id="main-content"
-      className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] p-2 sm:p-6"
+      className="w-full flex-1 flex items-center justify-center bg-[#f0f2f0] px-2 py-2 sm:px-4 sm:py-3"
     >
-      <div className="w-full max-w-3xl h-[calc(100dvh-7.5rem)] sm:h-[calc(100dvh-6.5rem)] min-h-[420px] max-h-[840px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
+      <div className="w-full max-w-3xl h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-9.5rem)] min-h-[400px] max-h-[800px] bg-[#f9f8f3] shadow-xl rounded-2xl sm:rounded-3xl flex flex-col border border-gray-200 overflow-hidden">
         {/* Chat Header */}
         <div className="flex flex-col gap-2 bg-white border-b border-gray-200 px-3 sm:px-5 py-3 shadow-sm flex-shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -788,30 +878,32 @@ function Query() {
               ) : msg.type === "bot" ? (
                 <>
                   <FormattedMessage content={msg.content} />
-                  <div className="mt-2.5 pt-2 border-t border-gray-100 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handleSpeak(msg.content, index)}
-                      className="inline-flex items-center gap-1.5 text-xs text-green-800 hover:text-green-950 font-medium px-2.5 py-1 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
-                    >
-                      {audioLoadingIndex === index ? (
-                        <>
-                          <IoStopCircle className="animate-pulse" aria-hidden="true" />
-                          <span>{t("query", "preparingAudio")}</span>
-                        </>
-                      ) : speakingIndex === index ? (
-                        <>
-                          <IoStopCircle aria-hidden="true" />
-                          <span>{t("query", "stopListen")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <IoVolumeHigh aria-hidden="true" />
-                          <span>{t("query", "listen")}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  {!msg.isStreaming && (
+                    <div className="mt-2.5 pt-2 border-t border-gray-100 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(msg.content, index)}
+                        className="inline-flex items-center gap-1.5 text-xs text-green-800 hover:text-green-950 font-medium px-2.5 py-1 rounded-md hover:bg-green-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+                      >
+                        {audioLoadingIndex === index ? (
+                          <>
+                            <IoStopCircle className="animate-pulse" aria-hidden="true" />
+                            <span>{t("query", "preparingAudio")}</span>
+                          </>
+                        ) : speakingIndex === index ? (
+                          <>
+                            <IoStopCircle aria-hidden="true" />
+                            <span>{t("query", "stopListen")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <IoVolumeHigh aria-hidden="true" />
+                            <span>{t("query", "listen")}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="leading-relaxed text-[15px] whitespace-pre-line break-words">
@@ -821,10 +913,10 @@ function Query() {
             </div>
           ))}
 
-          {loading && (
+          {loading && !hasStreamStarted && (
             <div role="status" className="self-start text-gray-600 text-sm space-y-1">
               <p>{t("query", "thinking")}</p>
-              {slowWake && (
+              {slowWake && showWakeNote && (
                 <p className="text-xs text-green-800">{t("query", "slowWakeHint")}</p>
               )}
             </div>
